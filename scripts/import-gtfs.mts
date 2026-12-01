@@ -3,8 +3,10 @@
  *
  * Quelle: gtfs.de, Feed "ÖPNV Deutschland" (Datengrundlage DELFI e.V.,
  * Lizenz CC BY 4.0). Das Skript lädt den Feed, filtert auf die MVB und
- * schreibt `src/data/transit.json`. Die App liest zur Laufzeit nichts aus
- * GTFS, die erzeugte Datei wird ins Repo committet.
+ * schreibt zwei Dateien, die ins Repo committet werden:
+ *   src/data/transit.json     Linien, Richtungen, Haltestellenfolgen
+ *   src/data/departures.json  Soll-Abfahrten am Vormittag (nur Server)
+ * Die App liest zur Laufzeit nichts aus GTFS.
  *
  * Aufruf (zum Fahrplanwechsel, siehe README):
  *   npm run import-gtfs
@@ -25,7 +27,21 @@ import { pipeline } from "node:stream/promises";
 
 const FEED_URL = "https://download.gtfs.de/germany/nv_free/latest.zip";
 const AGENCY_NAME = "Magdeburger Verkehrsbetriebe AG";
-const OUTPUT = path.join(import.meta.dirname, "..", "src", "data", "transit.json");
+const DATA_DIR = path.join(import.meta.dirname, "..", "src", "data");
+const OUTPUT = path.join(DATA_DIR, "transit.json");
+const DEPARTURES_OUTPUT = path.join(DATA_DIR, "departures.json");
+
+/**
+ * Soll-Abfahrten gibt es für den Weg zur Schule: 05:00 bis 10:59 Uhr.
+ * Der Feed reicht nur rund einen Monat in die Zukunft, gemeldet wird aber
+ * auch für zurückliegende Tage. Statt eines Fahrplans je Datum entsteht
+ * deshalb ein Regelfahrplan für Montag bis Freitag: Eine Abfahrt zählt,
+ * wenn sie an mindestens der Hälfte der Werktage im Feed vorkommt. Feiertage
+ * und einzelne Sonderfahrten fallen dadurch heraus.
+ */
+const DEPARTURE_FROM_MIN = 5 * 60;
+const DEPARTURE_TO_MIN = 11 * 60;
+const MIN_WEEKDAY_SHARE = 0.5;
 
 /** Nachtlinien (N1 bis N9) fahren nicht zur Schulzeit. */
 const NIGHT_LINE = /^N\d/;
@@ -245,15 +261,19 @@ async function main() {
 
     // 3. Fahrten dieser Linien
     const tripToLine = new Map<string, LineInfo>();
+    const tripToService = new Map<string, string>();
     for await (const row of readCsv(zip, "trips.txt")) {
       const line = routeToLine.get(row.route_id);
-      if (line) tripToLine.set(row.trip_id, line);
+      if (line) {
+        tripToLine.set(row.trip_id, line);
+        tripToService.set(row.trip_id, row.service_id);
+      }
     }
     console.log(`${tripToLine.size} Fahrten`);
 
     // 4. Halte dieser Fahrten. trip_id steht in stop_times.txt vorn.
     console.log("Lese stop_times.txt, das dauert etwa eine Minute ...");
-    type Call = { seq: number; stopId: string; headsign: string };
+    type Call = { seq: number; stopId: string; headsign: string; time: string };
     const calls = new Map<string, Call[]>();
     const isOurTrip = (raw: string) =>
       tripToLine.has(raw.slice(0, raw.indexOf(",")));
@@ -265,6 +285,7 @@ async function main() {
         seq: Number(row.stop_sequence),
         stopId: row.stop_id,
         headsign: row.stop_headsign.trim(),
+        time: row.departure_time || row.arrival_time,
       });
     }
 
@@ -311,17 +332,23 @@ async function main() {
     };
     const stats = new Map<string, Map<string, DirectionStats>>();
     const tripsPerLine = new Map<string, number>();
+    /** Je Fahrt: Richtung und Abfahrtsminuten an jeder Haltestelle. */
+    const tripTimes = new Map<string, { dirId: string; stops: [string, number][] }>();
     for (const [tripId, list] of calls) {
       const line = tripToLine.get(tripId)!;
       list.sort((a, b) => a.seq - b.seq);
       const stops: string[] = [];
+      const timed: [string, number][] = [];
       for (const call of list) {
         const key = keyOf(call.stopId);
+        const [hh, mm] = call.time.split(":");
+        timed.push([key, Number(hh) * 60 + Number(mm)]);
         // Zwei Steige derselben Haltestelle direkt hintereinander zählen einmal.
         if (stops[stops.length - 1] !== key) stops.push(key);
       }
       if (stops.length < 2) continue;
       const terminal = stops[stops.length - 1];
+      tripTimes.set(tripId, { dirId: `${line.id}:${terminal}`, stops: timed });
       tripsPerLine.set(line.id, (tripsPerLine.get(line.id) ?? 0) + 1);
       let perLine = stats.get(line.id);
       if (!perLine) stats.set(line.id, (perLine = new Map()));
@@ -392,6 +419,109 @@ async function main() {
       lines,
     };
     await writeFile(OUTPUT, JSON.stringify(output, null, 1) + "\n", "utf8");
+
+    // 8. Soll-Abfahrten: Regelfahrplan Montag bis Freitag
+    const neededServices = new Set(tripToService.values());
+    const toUtc = (d: string) =>
+      Date.UTC(Number(d.slice(0, 4)), Number(d.slice(4, 6)) - 1, Number(d.slice(6, 8)));
+    const DAY = 24 * 60 * 60 * 1000;
+    const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+    /** Je Verkehrstage-Kennung: die Werktage (Mo bis Fr), an denen sie gilt. */
+    const serviceDays = new Map<string, Set<number>>();
+    const daysOf = (service: string) => {
+      let set = serviceDays.get(service);
+      if (!set) serviceDays.set(service, (set = new Set()));
+      return set;
+    };
+    let firstDay = Infinity;
+    let lastDay = -Infinity;
+    for await (const row of readCsv(zip, "calendar.txt")) {
+      if (!neededServices.has(row.service_id)) continue;
+      const start = toUtc(row.start_date);
+      const end = toUtc(row.end_date);
+      firstDay = Math.min(firstDay, start);
+      lastDay = Math.max(lastDay, end);
+      for (let day = start; day <= end; day += DAY) {
+        const weekday = new Date(day).getUTCDay();
+        if (weekday >= 1 && weekday <= 5 && row[WEEKDAYS[weekday]] === "1") {
+          daysOf(row.service_id).add(day);
+        }
+      }
+    }
+    for await (const row of readCsv(zip, "calendar_dates.txt")) {
+      if (!neededServices.has(row.service_id)) continue;
+      const day = toUtc(row.date);
+      const weekday = new Date(day).getUTCDay();
+      if (weekday < 1 || weekday > 5) continue;
+      firstDay = Math.min(firstDay, day);
+      lastDay = Math.max(lastDay, day);
+      // 1 = fährt zusätzlich, 2 = fällt an diesem Tag aus
+      if (row.exception_type === "1") daysOf(row.service_id).add(day);
+      else daysOf(row.service_id).delete(day);
+    }
+    let weekdayCount = 0;
+    for (let day = firstDay; day <= lastDay; day += DAY) {
+      const weekday = new Date(day).getUTCDay();
+      if (weekday >= 1 && weekday <= 5) weekdayCount++;
+    }
+
+    const directionStops = new Map<string, Set<string>>();
+    for (const line of lines) {
+      for (const direction of line.directions) {
+        directionStops.set(direction.id, new Set(direction.stopIds));
+      }
+    }
+    // Richtung > Haltestelle > Minute > Zahl der Werktage mit dieser Abfahrt
+    const tally = new Map<string, Map<string, Map<number, number>>>();
+    for (const [tripId, trip] of tripTimes) {
+      const stopsOfDirection = directionStops.get(trip.dirId);
+      const days = serviceDays.get(tripToService.get(tripId) ?? "")?.size ?? 0;
+      if (!stopsOfDirection || days === 0) continue;
+      let perDirection = tally.get(trip.dirId);
+      if (!perDirection) tally.set(trip.dirId, (perDirection = new Map()));
+      // Die Endhaltestelle hat keine Abfahrt mehr.
+      for (const [stop, minute] of trip.stops.slice(0, -1)) {
+        if (!stopsOfDirection.has(stop)) continue;
+        if (minute < DEPARTURE_FROM_MIN || minute >= DEPARTURE_TO_MIN) continue;
+        let perStop = perDirection.get(stop);
+        if (!perStop) perDirection.set(stop, (perStop = new Map()));
+        perStop.set(minute, (perStop.get(minute) ?? 0) + days);
+      }
+    }
+    const departures: Record<string, Record<string, number[]>> = {};
+    let departureCount = 0;
+    for (const dirId of [...tally.keys()].sort()) {
+      const perDirection = tally.get(dirId)!;
+      const out: Record<string, number[]> = {};
+      for (const stop of [...perDirection.keys()].sort()) {
+        const minutes = [...perDirection.get(stop)!]
+          .filter(([, days]) => days / weekdayCount >= MIN_WEEKDAY_SHARE)
+          .map(([minute]) => minute)
+          .sort((a, b) => a - b);
+        if (minutes.length > 0) {
+          out[stop] = minutes;
+          departureCount += minutes.length;
+        }
+      }
+      departures[dirId] = out;
+    }
+    const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+    await writeFile(
+      DEPARTURES_OUTPUT,
+      JSON.stringify({
+        version: output.version,
+        // Minuten seit Mitternacht, Regelfahrplan Montag bis Freitag
+        fromMinute: DEPARTURE_FROM_MIN,
+        toMinute: DEPARTURE_TO_MIN,
+        basis: { from: isoDay(firstDay), to: isoDay(lastDay), weekdays: weekdayCount },
+        directions: departures,
+      }) + "\n",
+      "utf8",
+    );
+    console.log(
+      `Geschrieben: ${path.relative(process.cwd(), DEPARTURES_OUTPUT)} (${departureCount} Abfahrten, ` +
+        `Grundlage ${weekdayCount} Werktage vom ${isoDay(firstDay)} bis ${isoDay(lastDay)})`,
+    );
 
     console.log(`\nGeschrieben: ${path.relative(process.cwd(), OUTPUT)}`);
     console.log(`Stand ${output.version}, ${lines.length} Linien, ${usedStops.size} Haltestellen`);

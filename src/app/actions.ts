@@ -1,5 +1,6 @@
 "use server";
 
+import departuresJson from "@/data/departures.json";
 import { getDb } from "@/db";
 import { reports } from "@/db/schema";
 import { gtfsVersion } from "@/lib/data";
@@ -20,6 +21,30 @@ export type SubmitResult =
 /** Signierter Zeitstempel, den das Formular beim Laden abholt. */
 export async function getFormToken(): Promise<string> {
   return signFormToken(appSecret(), Date.now());
+}
+
+const departures = departuresJson as {
+  directions: Record<string, Record<string, number[]>>;
+};
+
+/**
+ * Soll-Abfahrten am Vormittag für eine Haltestelle in einer Richtung, als
+ * "HH:MM". Grundlage ist der Regelfahrplan Montag bis Freitag aus dem
+ * GTFS-Import. Die Daten bleiben auf dem Server, damit das Formular klein
+ * bleibt. Unbekannte Kennungen ergeben eine leere Liste.
+ */
+export async function getDepartures(
+  directionId: unknown,
+  stopId: unknown,
+): Promise<string[]> {
+  if (typeof directionId !== "string" || typeof stopId !== "string") return [];
+  const direction = Object.hasOwn(departures.directions, directionId)
+    ? departures.directions[directionId]
+    : undefined;
+  const minutes = direction && Object.hasOwn(direction, stopId) ? direction[stopId] : [];
+  return minutes.map(
+    (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`,
+  );
 }
 
 /**

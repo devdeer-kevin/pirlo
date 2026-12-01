@@ -113,7 +113,8 @@ npm run import-gtfs
 
 Das Skript lädt den Feed "ÖPNV Deutschland" von gtfs.de (rund 335 MB),
 filtert auf die Magdeburger Verkehrsbetriebe und schreibt
-`src/data/transit.json`. Danach die Änderungen an der Datei durchsehen
+`src/data/transit.json` (Linien, Richtungen, Haltestellen) und
+`src/data/departures.json` (Soll-Abfahrten). Danach die Änderungen an der Datei durchsehen
 (`git diff`), das Formular kurz testen und die Datei committen.
 
 - Voraussetzung ist das Programm `unzip`. Der Lauf dauert nach dem Download
@@ -124,6 +125,10 @@ filtert auf die Magdeburger Verkehrsbetriebe und schreibt
 - Eine Richtung entsteht für jede Endhaltestelle, an der mindestens 5 % der
   Fahrten einer Linie enden. Fahrten zum Betriebshof fallen dadurch meist
   heraus. Die Haltestellenfolge ist der häufigste Fahrtverlauf der Richtung.
+- Soll-Abfahrten sind ein Regelfahrplan für Montag bis Freitag, 05:00 bis
+  10:59 Uhr: Eine Abfahrt zählt, wenn sie an mindestens der Hälfte der
+  Werktage im Feed vorkommt. Das Formular bietet sie als Vorschläge an, die
+  freie Eingabe der Uhrzeit bleibt.
 - Haltestellen werden über ihren Namen erkannt. Wird eine Haltestelle
   umbenannt, bekommt sie eine neue Kennung; ältere Meldungen behalten die
   alte.

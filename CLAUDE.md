@@ -55,7 +55,7 @@ Es gibt keine Einstiegsfrage. Das Formular startet direkt mit dem ersten Feld.
 | 8 | Einstiegshaltestelle | gefiltert auf Linie und Richtung | ja | |
 | 9 | Zielhaltestelle | gefiltert auf Linie und Richtung, nach der Einstiegshaltestelle | ja | |
 | 10 | Haltestelle, an der das Problem auftrat | gefiltert auf Linie und Richtung | ja | vorbelegt mit Einstiegshaltestelle |
-| 11 | Planmäßige Abfahrt | Uhrzeit HH:MM | ja | Phase 6: Vorschläge aus dem Fahrplan |
+| 11 | Planmäßige Abfahrt | Uhrzeit HH:MM | ja | Vorschläge aus dem Fahrplan zum Antippen, freie Eingabe bleibt möglich |
 | 12 | Was ist passiert? | Fahrt fiel aus · Fahrzeug verspätet · Zu voll, Kind wurde nicht mitgenommen · Zu früh abgefahren · Anschluss verpasst · Ersatzverkehr fehlte · Sonstiges | ja | eine Auswahl |
 | 13 | Wie stark verspätet? | unter 5 Min · 5 bis 15 Min · 15 bis 30 Min · über 30 Min | nur wenn 12 = "Fahrzeug verspätet" | |
 | 14 | Zu spät in der Schule? | Nein, pünktlich · bis 15 Min · 15 bis 30 Min · über 30 Min · gar nicht angekommen | ja | |
@@ -94,7 +94,8 @@ Bestätigungsseite mit Dank und einem Button "Weitere Meldung" (z. B. für den A
 
 - Honeypot-Feld (z. B. `website`), per CSS versteckt, `tabindex=-1`, `autocomplete=off`. Ist es gefüllt, antwortet der Server mit Erfolg, speichert aber nichts.
 - Mindestausfüllzeit: Das Formular trägt einen signierten Zeitstempel (HMAC). Absendungen unter 3 Sekunden werden wie beim Honeypot still verworfen.
-- Rate-Limit: höchstens 5 Meldungen pro IP-Hash und Stunde, 20 pro Tag. Darüber freundliche Fehlermeldung.
+- Rate-Limit: höchstens 5 Meldungen pro IP-Hash und Stunde, 20 pro Tag. Darüber freundliche Fehlermeldung. Anmeldeversuche im Vorstandsbereich: 10 pro Stunde, 30 pro Tag.
+- Secrets: `APP_SECRET` (Formular-Zeitstempel, Salt des IP-Hashes, Sitzungssignatur) und `CRON_SECRET`.
 
 ## Datenmodell
 
@@ -135,12 +136,12 @@ Kein `created_at` in `reports`.
 - Quelle: Feed "ÖPNV Deutschland" von gtfs.de (`https://download.gtfs.de/germany/nv_free/latest.zip`), Datengrundlage DELFI e.V., Lizenz CC BY 4.0. Die Quellenangabe steht im Footer.
 - Ein Skript (`scripts/import-gtfs.mts`, Aufruf `npm run import-gtfs`) lädt den Feed, filtert auf die Agency der MVB und schreibt `src/data/transit.json`. Die Dateien werden ins Repo committet, die App liest zur Laufzeit nichts aus GTFS.
 - Phase 2 erzeugt nur Linien, Richtungen und Haltestellenfolgen je Richtung. Der Feed hat weder `direction_id` noch `trip_headsign`: Eine Richtung ist eine Endhaltestelle, an der mindestens 5 % der Fahrten einer Linie enden, beschriftet mit dem `stop_headsign`. Die Haltestellenfolge ist der häufigste Fahrtverlauf. Nachtlinien werden ausgelassen. Haltestellen mit mehreren Steigen (`parent_station`) sind zusammengefasst, ihre Kennung ist der Name als Slug.
-- Phase 6 ergänzt Soll-Abfahrten pro Haltestelle, Richtung und Betriebstag (Auswertung von `calendar.txt` und `calendar_dates.txt`).
+- Soll-Abfahrten (`src/data/departures.json`, nur auf dem Server): je Richtung und Haltestelle die Abfahrten von 05:00 bis 10:59 Uhr als Regelfahrplan Montag bis Freitag. Der Feed reicht nur rund einen Monat voraus, gemeldet wird aber auch für zurückliegende Tage. Deshalb gibt es keinen Fahrplan je Datum: Eine Abfahrt zählt, wenn sie laut `calendar.txt` und `calendar_dates.txt` an mindestens der Hälfte der Werktage im Feed vorkommt.
 - Das Skript wird manuell zum Fahrplanwechsel ausgeführt. README beschreibt den Ablauf.
 
 ## Vorstandsbereich
 
-- Pfad `/vorstand`, geschützt per Login. Accounts als Liste in einer Env-Variable mit bcrypt-Hashes, Session als signiertes HTTP-only-Cookie.
+- Pfad `/vorstand`, geschützt per Login. Accounts als Liste in der Env-Variable `VORSTAND_ACCOUNTS` mit bcrypt-Hashes (`npm run hash-password -- name`), Session als signiertes HTTP-only-Cookie nur für `/vorstand`.
 - Übersicht: Meldungen und Vorfälle nach Zeitraum, Linie, Haltestelle, Schule, Problemart und Ticketart.
 - Filter "Nur Beförderungspflicht": zeigt und exportiert nur Meldungen mit kostenfreiem Schülerticket (Beförderungspflicht nach § 71 SchulG LSA).
 - **Meldung vs. Vorfall:** Ein Vorfall ist die Gruppe aller Meldungen mit gleicher Linie, Richtung, Problem-Haltestelle, Datum und Soll-Abfahrt. Weil die Meldungen anonym sind, kann ein Vorfall mehrfach gemeldet werden. Gegenüber der MVB wird mit Vorfällen argumentiert, die Zahl der Meldungen zeigt die Zahl der betroffenen Familien.
@@ -154,6 +155,8 @@ Kein `created_at` in `reports`.
 4. **Vorstandsbereich:** Login, Übersicht, beide CSV-Exporte.
 5. **Go-live:** Impressum, Datenschutzerklärung (vom Vorstand freigegeben), Domain, Test auf iOS und Android.
 6. **Optional:** Vorschläge für Soll-Abfahrten aus dem Fahrplan.
+
+Stand: Phasen 1 bis 4 und 6 sind umgesetzt und deployt. Offen ist Phase 5 (Go-live). Die Datenbank ist lokal nicht erreichbar, weil die Variablen in Vercel nur für Production und Preview gesetzt sind; Migrationen laufen beim Production-Build (`vercel.json`).
 
 ## Offene Punkte
 

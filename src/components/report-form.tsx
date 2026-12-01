@@ -2,7 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { getFormToken, submitReport, type SubmitResult } from "@/app/actions";
+import {
+  getDepartures,
+  getFormToken,
+  submitReport,
+  type SubmitResult,
+} from "@/app/actions";
 import { ChoiceGroup } from "@/components/choice-group";
 import { SearchableSelect } from "@/components/searchable-select";
 import {
@@ -216,6 +221,45 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
   const stopIds = direction?.stopIds ?? [];
   const fromIndex = draft.fromStopId ? stopIds.indexOf(draft.fromStopId) : -1;
   const stopOption = (id: string) => ({ value: id, label: stopName(id) });
+
+  // Vorschläge für die Soll-Abfahrt an der Problem-Haltestelle.
+  const departureKey =
+    draft.directionId && draft.incidentStopId
+      ? `${draft.directionId}|${draft.incidentStopId}`
+      : null;
+  const [loadedDepartures, setLoadedDepartures] = useState<{
+    key: string;
+    times: string[];
+  } | null>(null);
+  useEffect(() => {
+    if (!departureKey) return;
+    let cancelled = false;
+    const [directionId, stopId] = departureKey.split("|");
+    getDepartures(directionId, stopId)
+      .then((times) => {
+        if (!cancelled) setLoadedDepartures({ key: departureKey, times });
+      })
+      .catch(() => {
+        // Ohne Vorschläge bleibt die freie Eingabe der Uhrzeit.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [departureKey]);
+  const departureTimes =
+    loadedDepartures && loadedDepartures.key === departureKey
+      ? loadedDepartures.times
+      : [];
+  const [manualTime, setManualTime] = useState(false);
+  const timeIsSuggested =
+    draft.scheduledTime !== null && departureTimes.includes(draft.scheduledTime);
+  // Gibt es Vorschläge, wird die Abfahrt aus der Liste gewählt. Steht schon
+  // eine Uhrzeit im Formular, die nicht in der Liste ist, bleibt das freie
+  // Feld sichtbar, damit keine Angabe unbemerkt mitgeschickt wird.
+  const showDepartureSelect =
+    departureTimes.length > 0 &&
+    !manualTime &&
+    (draft.scheduledTime === null || timeIsSuggested);
 
   function update(patch: Partial<ReportDraft>) {
     setDraft((d) => ({ ...d, ...patch }));
@@ -607,35 +651,68 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
       />
 
       {/* 11 Planmäßige Abfahrt */}
-      <div id="field-scheduledTime" className="scroll-mt-4">
-        <label htmlFor="scheduledTime" className="field-label">
-          Planmäßige Abfahrt
-        </label>
-        <p id="scheduledTime-hint" className="field-hint">
-          Uhrzeit laut Fahrplan an der Haltestelle, an der das Problem auftrat.
-        </p>
-        <input
-          id="scheduledTime"
-          type="time"
-          value={draft.scheduledTime ?? ""}
-          onChange={(e) => update({ scheduledTime: e.target.value || null })}
-          aria-describedby={`scheduledTime-hint${errors.scheduledTime ? " scheduledTime-error" : ""}`}
-          aria-invalid={errors.scheduledTime ? true : undefined}
-          className="text-input mt-3 w-40"
-        />
-        {errors.scheduledTime && (
-          <p id="scheduledTime-error" className="field-error">
-            {errors.scheduledTime}
-          </p>
-        )}
-      </div>
-
+      {showDepartureSelect ? (
+        <div>
+          <SearchableSelect
+            name="scheduledTime"
+            label="Planmäßige Abfahrt"
+            hint="Abfahrt laut Fahrplan (Montag bis Freitag) an der Haltestelle, an der das Problem auftrat."
+            placeholder="Abfahrt auswählen"
+            options={departureTimes.map((time) => ({
+              value: time,
+              label: `${time} Uhr`,
+            }))}
+            value={draft.scheduledTime}
+            onChange={(time) => update({ scheduledTime: time })}
+            error={errors.scheduledTime}
+          />
+          <button
+            type="button"
+            onClick={() => setManualTime(true)}
+            className="text-link mt-3 text-sm"
+          >
+            Andere Uhrzeit eingeben
+          </button>
         </div>
-      </section>
+      ) : (
+        <div id="field-scheduledTime" className="scroll-mt-4">
+          <label htmlFor="scheduledTime" className="field-label">
+            Planmäßige Abfahrt
+          </label>
+          <p id="scheduledTime-hint" className="field-hint">
+            Uhrzeit laut Fahrplan an der Haltestelle, an der das Problem
+            auftrat.
+          </p>
+          <input
+            id="scheduledTime"
+            type="time"
+            value={draft.scheduledTime ?? ""}
+            onChange={(e) => update({ scheduledTime: e.target.value || null })}
+            aria-describedby={`scheduledTime-hint${errors.scheduledTime ? " scheduledTime-error" : ""}`}
+            aria-invalid={errors.scheduledTime ? true : undefined}
+            className="text-input mt-3 block w-40"
+          />
+          {departureTimes.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setManualTime(false);
+                // Eine frei eingegebene Zeit würde sonst unsichtbar bleiben.
+                if (!timeIsSuggested) update({ scheduledTime: null });
+              }}
+              className="text-link mt-3 text-sm"
+            >
+              Abfahrt aus dem Fahrplan wählen
+            </button>
+          )}
+          {errors.scheduledTime && (
+            <p id="scheduledTime-error" className="field-error">
+              {errors.scheduledTime}
+            </p>
+          )}
+        </div>
+      )}
 
-      <section className="card" aria-labelledby="card-stoerung">
-        <h2 id="card-stoerung" className="card-title">Störung</h2>
-        <div className="mt-6 space-y-7">
       {/* 12 Problemart, 13 Verspätung des Fahrzeugs */}
       <div>
         <ChoiceGroup
