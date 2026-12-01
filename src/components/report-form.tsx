@@ -163,14 +163,14 @@ function Confirmation({ onAgain }: { onAgain: () => void }) {
       className="card"
     >
       <div className="mb-4 h-1 w-10 rounded-full bg-mint" aria-hidden="true" />
-      <h1
+      <h2
         id="danke"
         tabIndex={-1}
         ref={(el) => el?.focus()}
         className="text-2xl leading-tight outline-none"
       >
         Vielen Dank für Ihre Meldung
-      </h1>
+      </h2>
       <p className="mt-3">
         Der Stadtelternrat Magdeburg wertet alle Meldungen aus und übergibt sie
         gesammelt an die MVB und die Landeshauptstadt Magdeburg.
@@ -416,23 +416,9 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-6">
-      <div>
-        {/*
-          Die Überschrift soll auch am Handy in eine Zeile passen. Sie ist
-          rund 12,5-mal so breit wie ihre Schriftgröße, deshalb schrumpft
-          die Schrift auf schmalen Geräten mit der verfügbaren Breite.
-        */}
-        <h1 className="text-[min(1.875rem,calc((100vw-2rem)/12.6))] leading-tight">
-          Störung auf dem Schulweg?
-        </h1>
-        <p className="mt-3">
-          Melden Sie anonym, wenn Sie oder Ihr Kind wegen eines Ausfalls oder
-          einer Störung bei Bus oder Straßenbahn der MVB nicht pünktlich zur
-          Schule gekommen sind. Bitte senden Sie eine Meldung pro betroffener
-          Fahrt.
-        </p>
+      <div className="empty:hidden">
         {saved && (
-          <p className="hint-box hint-box-mint mt-4">
+          <p className="hint-box hint-box-mint">
             Ihre gespeicherte Strecke ist vorbelegt.{" "}
             <button
               type="button"

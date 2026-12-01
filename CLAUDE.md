@@ -8,6 +8,8 @@ URL: `meldung.stadtelternrat-magdeburg.de`
 
 Alle anderen Adressen (`*.vercel.app`, Previews) sind Test-Adressen und senden `X-Robots-Tag: noindex, nofollow` (`src/proxy.ts`).
 
+SEO: Titel, Beschreibung, Open Graph und Canonical stehen in `src/app/layout.tsx` und den Seiten, das Vorschaubild erzeugt `src/app/opengraph-image.tsx`, dazu `robots.ts` und `sitemap.ts`. Die Basisadresse kommt aus `src/lib/site.ts` und folgt der Produktionsadresse des Vercel-Projekts. Überschrift und Einleitung der Startseite werden auf dem Server gerendert, das Formular erst im Browser.
+
 ## Grundsätze
 
 - Alles wird selbst gebaut. Keine WordPress-Plugins, keine Formular-SaaS, keine Drittanbieter-Widgets.

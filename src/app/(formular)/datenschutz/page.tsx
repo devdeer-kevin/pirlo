@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Datenschutz" };
+export const metadata: Metadata = {
+  title: "Datenschutz",
+  description:
+    "Datenschutzerklärung zum Meldeformular Schülerbeförderung des Stadtelternrats Magdeburg: anonyme Meldungen, keine Cookies, kein Tracking.",
+  alternates: { canonical: "/datenschutz" },
+};
 
 // Aufbau und Angaben zum Verantwortlichen folgen der Datenschutzerklärung
 // der Schulmesse-App (schulmesse.stadtelternrat-magdeburg.de/datenschutz).

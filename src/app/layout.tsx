@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import logo from "@/assets/logo.svg";
 import { gtfsVersion, transitSource } from "@/lib/data";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 // Outfit, selbst gehostet (SIL Open Font License, siehe src/fonts/OFL.txt).
@@ -17,13 +18,34 @@ const outfit = localFont({
   ],
 });
 
+const SITE_NAME = "Meldeformular Schülerbeförderung";
+const DESCRIPTION =
+  "Bus oder Straßenbahn der MVB ausgefallen oder verspätet und Ihr Kind kam zu spät zur Schule? Melden Sie es anonym beim Stadtelternrat Magdeburg. Ohne Anmeldung, in zwei Minuten.";
+
 export const metadata: Metadata = {
+  // Canonical- und Vorschau-Adressen zeigen auf die Produktionsadresse,
+  // auch wenn die Seite unter einer anderen Adresse aufgerufen wird.
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "Meldeformular Schülerbeförderung | Stadtelternrat Magdeburg",
+    default: `${SITE_NAME} | Stadtelternrat Magdeburg`,
     template: "%s | Stadtelternrat Magdeburg",
   },
-  description:
-    "Anonymes Meldeformular des Stadtelternrats Magdeburg für Ausfälle und Störungen bei Bus und Straßenbahn auf dem Schulweg.",
+  description: DESCRIPTION,
+  applicationName: SITE_NAME,
+  openGraph: {
+    type: "website",
+    locale: "de_DE",
+    url: "/",
+    siteName: "Stadtelternrat Magdeburg",
+    title: "Störung auf dem Schulweg? Jetzt anonym melden",
+    description: DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Störung auf dem Schulweg? Jetzt anonym melden",
+    description: DESCRIPTION,
+  },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {

@@ -1,9 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-
-/** Nur unter dieser Adresse dürfen Suchmaschinen die Seite aufnehmen. */
-const PUBLIC_HOST = "meldung.stadtelternrat-magdeburg.de";
+import { PUBLIC_HOST } from "@/lib/site";
 
 /**
+ * Nur unter PUBLIC_HOST dürfen Suchmaschinen die Seite aufnehmen.
  * Test-Adressen (*.vercel.app, Previews, localhost) nicht indexieren: Jede
  * Antwort außerhalb der echten Domain bekommt `X-Robots-Tag: noindex`.
  * Bewusst als Header und nicht per robots.txt, denn ein Crawl-Verbot würde
