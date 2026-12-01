@@ -1,0 +1,412 @@
+/**
+ * GTFS-Import: Linien, Richtungen und Haltestellenfolgen der MVB.
+ *
+ * Quelle: gtfs.de, Feed "ÖPNV Deutschland" (Datengrundlage DELFI e.V.,
+ * Lizenz CC BY 4.0). Das Skript lädt den Feed, filtert auf die MVB und
+ * schreibt `src/data/transit.json`. Die App liest zur Laufzeit nichts aus
+ * GTFS, die erzeugte Datei wird ins Repo committet.
+ *
+ * Aufruf (zum Fahrplanwechsel, siehe README):
+ *   npm run import-gtfs
+ *   npm run import-gtfs -- --zip /pfad/zum/feed.zip --date 2026-11-28
+ *
+ * Voraussetzungen: Node 24 und das Kommandozeilenprogramm `unzip`.
+ * stop_times.txt ist entpackt rund 2,5 GB groß und wird deshalb zeilenweise
+ * aus dem Zip gelesen, nie als Ganzes geladen.
+ */
+import { spawn } from "node:child_process";
+import { createWriteStream } from "node:fs";
+import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { createInterface } from "node:readline";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+
+const FEED_URL = "https://download.gtfs.de/germany/nv_free/latest.zip";
+const AGENCY_NAME = "Magdeburger Verkehrsbetriebe AG";
+const OUTPUT = path.join(import.meta.dirname, "..", "src", "data", "transit.json");
+
+/** Nachtlinien (N1 bis N9) fahren nicht zur Schulzeit. */
+const NIGHT_LINE = /^N\d/;
+/**
+ * Eine Endhaltestelle wird zur Richtung, wenn mindestens dieser Anteil der
+ * Fahrten einer Linie dort endet. Das blendet Ein- und Ausrückfahrten zum
+ * Betriebshof und seltene Kurzläufer aus.
+ */
+const MIN_DIRECTION_SHARE = 0.05;
+/**
+ * Die Haltestellenfolge einer Richtung ist ihr häufigster Fahrtverlauf.
+ * Ein abweichender Verlauf ergänzt sie nur, wenn er mindestens diesen
+ * Anteil der Fahrten der Richtung ausmacht, dieselbe Reihenfolge hat und
+ * höchstens MAX_EXTRA_STOPS zusätzliche Haltestellen bedient. Umleitungen
+ * über andere Straßen und Ausrückfahrten vom Betriebshof bleiben außen vor,
+ * weil sie die Reihenfolge durcheinanderbringen würden.
+ */
+const MIN_PATTERN_SHARE = 0.05;
+const MAX_EXTRA_STOPS = 3;
+
+type Row = Record<string, string>;
+
+function parseCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let field = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (quoted) {
+      if (c === '"') {
+        if (line[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          quoted = false;
+        }
+      } else {
+        field += c;
+      }
+    } else if (c === '"') {
+      quoted = true;
+    } else if (c === ",") {
+      out.push(field);
+      field = "";
+    } else {
+      field += c;
+    }
+  }
+  out.push(field);
+  return out;
+}
+
+/**
+ * Liest eine Datei zeilenweise aus dem Zip. `keep` bekommt die rohe Zeile
+ * und entscheidet vor dem Parsen, ob sie gebraucht wird. Das spart bei
+ * stop_times.txt den Großteil der Arbeit.
+ */
+async function* readCsv(
+  zip: string,
+  file: string,
+  keep?: (rawLine: string) => boolean,
+): AsyncGenerator<Row> {
+  const child = spawn("unzip", ["-p", zip, file], {
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  const failed = new Promise<never>((_, reject) => {
+    child.on("error", (e) =>
+      reject(new Error(`unzip ließ sich nicht starten: ${e.message}`)),
+    );
+  });
+  failed.catch(() => {});
+  const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
+  let header: string[] | null = null;
+  for await (const raw of lines) {
+    if (!header) {
+      header = parseCsvLine(raw.replace(/^﻿/, ""));
+      continue;
+    }
+    if (raw === "" || (keep && !keep(raw))) continue;
+    const values = parseCsvLine(raw);
+    const row: Row = {};
+    for (let i = 0; i < header.length; i++) row[header[i]] = values[i] ?? "";
+    yield row;
+  }
+  await Promise.race([
+    failed,
+    new Promise<void>((resolve, reject) => {
+      const done = (code: number | null) =>
+        code === 0
+          ? resolve()
+          : reject(new Error(`unzip ${file} endete mit Code ${code}`));
+      if (child.exitCode !== null) done(child.exitCode);
+      else child.on("close", done);
+    }),
+  ]);
+  if (!header) throw new Error(`${file} ist leer oder fehlt im Feed`);
+}
+
+function slug(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/ä/g, "ae")
+    .replace(/ö/g, "oe")
+    .replace(/ü/g, "ue")
+    .replace(/ß/g, "ss")
+    .normalize("NFD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/** "Magdeburg, Alter Markt" wird zu "Alter Markt". Andere Orte bleiben. */
+function displayStopName(name: string): string {
+  return name.replace(/^Magdeburg,\s*/, "").trim();
+}
+
+/**
+ * Fügt die Haltestellen eines abweichenden Verlaufs in die Grundfolge ein:
+ * jeweils hinter der letzten gemeinsamen Haltestelle davor.
+ */
+function isCompatible(base: string[], variant: string[]): boolean {
+  let last = -1;
+  let extras = 0;
+  for (const stop of variant) {
+    const index = base.indexOf(stop);
+    if (index === -1) extras++;
+    else if (index < last) return false;
+    else last = index;
+  }
+  return extras > 0 && extras <= MAX_EXTRA_STOPS && base.includes(variant[0]);
+}
+
+function mergePattern(base: string[], variant: string[]): string[] {
+  const result = [...base];
+  let insertAt = 0;
+  for (const stop of variant) {
+    const index = result.indexOf(stop);
+    if (index !== -1) {
+      insertAt = index + 1;
+    } else {
+      result.splice(insertAt, 0, stop);
+      insertAt++;
+    }
+  }
+  return result;
+}
+
+async function download(target: string): Promise<string> {
+  console.log(`Lade ${FEED_URL} ...`);
+  const response = await fetch(FEED_URL);
+  if (!response.ok || !response.body) {
+    throw new Error(`Download fehlgeschlagen: HTTP ${response.status}`);
+  }
+  await pipeline(
+    Readable.fromWeb(response.body as Parameters<typeof Readable.fromWeb>[0]),
+    createWriteStream(target),
+  );
+  const modified = response.headers.get("last-modified");
+  return (modified ? new Date(modified) : new Date()).toISOString().slice(0, 10);
+}
+
+function parseArgs() {
+  const args = process.argv.slice(2);
+  const value = (flag: string) => {
+    const i = args.indexOf(flag);
+    return i === -1 ? undefined : args[i + 1];
+  };
+  return { zip: value("--zip"), date: value("--date") };
+}
+
+async function main() {
+  const args = parseArgs();
+  let zip = args.zip;
+  let date = args.date;
+  let tempDir: string | undefined;
+
+  if (zip) {
+    // Ohne --date gilt das Änderungsdatum der Datei als Stand des Feeds.
+    date ??= (await stat(zip)).mtime.toISOString().slice(0, 10);
+  } else {
+    tempDir = await mkdtemp(path.join(tmpdir(), "gtfs-"));
+    zip = path.join(tempDir, "feed.zip");
+    date = await download(zip);
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) {
+    throw new Error("--date muss die Form JJJJ-MM-TT haben");
+  }
+
+  try {
+    // 1. Agency der MVB
+    let agencyId: string | undefined;
+    for await (const row of readCsv(zip, "agency.txt")) {
+      if (row.agency_name === AGENCY_NAME) agencyId = row.agency_id;
+    }
+    if (!agencyId) throw new Error(`Agency "${AGENCY_NAME}" nicht gefunden`);
+
+    // 2. Linien. Mehrere route_ids mit gleicher Nummer und gleichem
+    //    Verkehrsmittel gehören zu einer Linie.
+    type LineInfo = { id: string; name: string; type: "tram" | "bus" };
+    const routeToLine = new Map<string, LineInfo>();
+    const lineInfos = new Map<string, LineInfo>();
+    for await (const row of readCsv(zip, "routes.txt")) {
+      if (row.agency_id !== agencyId) continue;
+      const name = row.route_short_name.trim();
+      if (!name || NIGHT_LINE.test(name)) continue;
+      const type =
+        row.route_type === "0" ? "tram" : row.route_type === "3" ? "bus" : null;
+      if (!type) {
+        console.warn(`Linie ${name}: unbekannter route_type ${row.route_type}`);
+        continue;
+      }
+      const id = `${type}-${slug(name)}`;
+      const info = lineInfos.get(id) ?? { id, name, type };
+      lineInfos.set(id, info);
+      routeToLine.set(row.route_id, info);
+    }
+    console.log(`${lineInfos.size} Linien der MVB (ohne Nachtlinien)`);
+
+    // 3. Fahrten dieser Linien
+    const tripToLine = new Map<string, LineInfo>();
+    for await (const row of readCsv(zip, "trips.txt")) {
+      const line = routeToLine.get(row.route_id);
+      if (line) tripToLine.set(row.trip_id, line);
+    }
+    console.log(`${tripToLine.size} Fahrten`);
+
+    // 4. Halte dieser Fahrten. trip_id steht in stop_times.txt vorn.
+    console.log("Lese stop_times.txt, das dauert etwa eine Minute ...");
+    type Call = { seq: number; stopId: string; headsign: string };
+    const calls = new Map<string, Call[]>();
+    const isOurTrip = (raw: string) =>
+      tripToLine.has(raw.slice(0, raw.indexOf(",")));
+    for await (const row of readCsv(zip, "stop_times.txt", isOurTrip)) {
+      if (!tripToLine.has(row.trip_id)) continue;
+      let list = calls.get(row.trip_id);
+      if (!list) calls.set(row.trip_id, (list = []));
+      list.push({
+        seq: Number(row.stop_sequence),
+        stopId: row.stop_id,
+        headsign: row.stop_headsign.trim(),
+      });
+    }
+
+    // 5. Haltestellen. Steige mit parent_station werden zusammengefasst.
+    const neededStops = new Set<string>();
+    for (const list of calls.values()) {
+      for (const call of list) neededStops.add(call.stopId);
+    }
+    const parentOf = new Map<string, string>();
+    const rawNames = new Map<string, string>();
+    for await (const row of readCsv(zip, "stops.txt")) {
+      rawNames.set(row.stop_id, row.stop_name);
+      if (neededStops.has(row.stop_id)) {
+        parentOf.set(row.stop_id, row.parent_station || row.stop_id);
+      }
+    }
+    // Die Kennung einer Haltestelle ist ihr Name als Slug. Die IDs im Feed
+    // sind generiert und bleiben über Fahrplanstände nicht sicher gleich.
+    const stopNames: Record<string, string> = {};
+    const stationKey = new Map<string, string>();
+    const keyOf = (stopId: string): string => {
+      const station = parentOf.get(stopId);
+      if (!station) throw new Error(`Haltestelle ${stopId} fehlt in stops.txt`);
+      let key = stationKey.get(station);
+      if (!key) {
+        const name = displayStopName(rawNames.get(station) ?? "");
+        if (!name) throw new Error(`Haltestelle ${station} hat keinen Namen`);
+        key = slug(name);
+        if (stopNames[key] && stopNames[key] !== name) {
+          throw new Error(`Namenskonflikt: "${name}" und "${stopNames[key]}"`);
+        }
+        stopNames[key] = name;
+        stationKey.set(station, key);
+      }
+      return key;
+    };
+
+    // 6. Fahrtverläufe je Linie und Endhaltestelle zählen
+    type Pattern = { stops: string[]; count: number };
+    type DirectionStats = {
+      trips: number;
+      patterns: Map<string, Pattern>;
+      headsigns: Map<string, number>;
+    };
+    const stats = new Map<string, Map<string, DirectionStats>>();
+    const tripsPerLine = new Map<string, number>();
+    for (const [tripId, list] of calls) {
+      const line = tripToLine.get(tripId)!;
+      list.sort((a, b) => a.seq - b.seq);
+      const stops: string[] = [];
+      for (const call of list) {
+        const key = keyOf(call.stopId);
+        // Zwei Steige derselben Haltestelle direkt hintereinander zählen einmal.
+        if (stops[stops.length - 1] !== key) stops.push(key);
+      }
+      if (stops.length < 2) continue;
+      const terminal = stops[stops.length - 1];
+      tripsPerLine.set(line.id, (tripsPerLine.get(line.id) ?? 0) + 1);
+      let perLine = stats.get(line.id);
+      if (!perLine) stats.set(line.id, (perLine = new Map()));
+      let dir = perLine.get(terminal);
+      if (!dir) {
+        dir = { trips: 0, patterns: new Map(), headsigns: new Map() };
+        perLine.set(terminal, dir);
+      }
+      dir.trips++;
+      const patternKey = stops.join(">");
+      const pattern = dir.patterns.get(patternKey) ?? { stops, count: 0 };
+      pattern.count++;
+      dir.patterns.set(patternKey, pattern);
+      const headsign = list[0].headsign;
+      if (headsign) {
+        dir.headsigns.set(headsign, (dir.headsigns.get(headsign) ?? 0) + 1);
+      }
+    }
+
+    // 7. Richtungen und Haltestellenfolgen ableiten
+    const byCount = <T,>(entries: Iterable<[T, number]>) =>
+      [...entries].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
+    const lines = [...lineInfos.values()]
+      .filter((line) => stats.has(line.id))
+      .sort(
+        (a, b) =>
+          (a.type === b.type ? 0 : a.type === "tram" ? -1 : 1) ||
+          a.name.localeCompare(b.name, "de", { numeric: true }),
+      )
+      .map((line) => {
+        const total = tripsPerLine.get(line.id)!;
+        const directions = [...stats.get(line.id)!]
+          .filter(([, dir]) => dir.trips / total >= MIN_DIRECTION_SHARE)
+          .sort((a, b) => b[1].trips - a[1].trips || a[0].localeCompare(b[0]))
+          .map(([terminal, dir]) => {
+            const patterns = [...dir.patterns.values()].sort(
+              (a, b) => b.count - a.count || a.stops.join().localeCompare(b.stops.join()),
+            );
+            let stopIds = patterns[0].stops;
+            for (const variant of patterns.slice(1)) {
+              if (
+                variant.count / dir.trips >= MIN_PATTERN_SHARE &&
+                isCompatible(stopIds, variant.stops)
+              ) {
+                stopIds = mergePattern(stopIds, variant.stops);
+              }
+            }
+            const headsign = byCount(dir.headsigns)[0]?.[0] ?? stopNames[terminal];
+            return { id: `${line.id}:${terminal}`, headsign, stopIds };
+          });
+        return { ...line, directions };
+      });
+
+    // Nur Haltestellen ausgeben, die in einer Richtung vorkommen.
+    const usedStops = new Set(lines.flatMap((l) => l.directions.flatMap((d) => d.stopIds)));
+    const stops = Object.fromEntries(
+      [...usedStops].sort().map((key) => [key, stopNames[key]]),
+    );
+
+    const output = {
+      version: `gtfs.de-nv-free-${date}`,
+      source: {
+        name: "gtfs.de, Datengrundlage DELFI e.V.",
+        url: "https://gtfs.de/de/feeds/de_nv/",
+        license: "CC BY 4.0",
+      },
+      stops,
+      lines,
+    };
+    await writeFile(OUTPUT, JSON.stringify(output, null, 1) + "\n", "utf8");
+
+    console.log(`\nGeschrieben: ${path.relative(process.cwd(), OUTPUT)}`);
+    console.log(`Stand ${output.version}, ${lines.length} Linien, ${usedStops.size} Haltestellen`);
+    for (const line of lines) {
+      const dirs = line.directions
+        .map((d) => `${d.headsign} (${d.stopIds.length})`)
+        .join(" | ");
+      console.log(`  ${line.type === "tram" ? "Tram" : "Bus "} ${line.name.padEnd(3)} ${dirs}`);
+    }
+  } finally {
+    if (tempDir) await rm(tempDir, { recursive: true, force: true });
+  }
+}
+
+main().catch((error) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});

@@ -1,0 +1,71 @@
+# Meldeformular Schülerbeförderung (StER Magdeburg)
+
+Anonymes Meldeformular des Stadtelternrats Magdeburg für Ausfälle und
+Störungen bei Bus und Straßenbahn auf dem Weg zur Schule. Ziele, Grundsätze
+und Phasen stehen in [CLAUDE.md](CLAUDE.md).
+
+## Stand
+
+Das Formular prüft alle Eingaben, speichert aber noch nichts. Die Schulliste
+(`src/data/schools.json`) enthält 72 Schulen: Grundschulen, weiterführende
+Schulen und Förderschulen. Linien, Richtungen und Haltestellen der MVB
+stehen in `src/data/transit.json` und stammen aus dem GTFS-Import.
+
+## Entwicklung
+
+Voraussetzung: Node.js 24.
+
+```bash
+npm install
+npm run dev
+```
+
+| Befehl              | Zweck                                   |
+| ------------------- | --------------------------------------- |
+| `npm run dev`       | Entwicklungsserver auf Port 3000        |
+| `npm run lint`      | ESLint                                  |
+| `npm run typecheck` | TypeScript ohne Ausgabe                 |
+| `npm test`          | Unit-Tests (Datumslogik, Node-Testrunner) |
+| `npm run build`     | Produktions-Build                       |
+| `npm run import-gtfs` | Fahrplandaten neu erzeugen (siehe unten) |
+
+Die CI (`.github/workflows/ci.yml`) führt dieselben Schritte aus.
+
+## Aufbau
+
+- `src/app/` Seiten: Formular, Impressum und Datenschutz (Platzhalter)
+- `src/components/` Formular und Auswahl-Komponenten
+- `src/lib/dates.ts` Datumslogik in `Europe/Berlin`
+- `src/lib/schema.ts` zod-Schema, gemeinsam für Client und Server
+- `src/lib/options.ts` feste Auswahllisten (gespeichert werden nur Schlüssel)
+- `src/lib/data.ts` Zugriff auf Schulliste und Fahrplandaten
+- `scripts/import-gtfs.mts` GTFS-Import für `src/data/transit.json`
+- `src/fonts/` Outfit als WOFF2, selbst gehostet (SIL Open Font License)
+
+## Fahrplandaten aktualisieren
+
+Zum Fahrplanwechsel der MVB, oder wenn sich Linien oder Haltestellen ändern:
+
+```bash
+npm run import-gtfs
+```
+
+Das Skript lädt den Feed "ÖPNV Deutschland" von gtfs.de (rund 335 MB),
+filtert auf die Magdeburger Verkehrsbetriebe und schreibt
+`src/data/transit.json`. Danach die Änderungen an der Datei durchsehen
+(`git diff`), das Formular kurz testen und die Datei committen.
+
+- Voraussetzung ist das Programm `unzip`. Der Lauf dauert nach dem Download
+  wenige Sekunden.
+- Eine schon geladene Datei lässt sich mit
+  `npm run import-gtfs -- --zip feed.zip --date JJJJ-MM-TT` verwenden.
+- Nachtlinien (N1 bis N9) werden ausgelassen.
+- Eine Richtung entsteht für jede Endhaltestelle, an der mindestens 5 % der
+  Fahrten einer Linie enden. Fahrten zum Betriebshof fallen dadurch meist
+  heraus. Die Haltestellenfolge ist der häufigste Fahrtverlauf der Richtung.
+- Haltestellen werden über ihren Namen erkannt. Wird eine Haltestelle
+  umbenannt, bekommt sie eine neue Kennung; ältere Meldungen behalten die
+  alte.
+
+Quelle und Lizenz: gtfs.de, Datengrundlage DELFI e.V., CC BY 4.0. Die
+Quellenangabe steht im Footer der Seite.

@@ -1,0 +1,179 @@
+@import "tailwindcss";
+
+/*
+ * Gestaltung nach dem CI-Redesign von stadtelternrat-magdeburg.de:
+ * weißer Grund, weiche Karten mit feiner Lavendel-Linie, Pillen-Buttons in
+ * Nachtindigo, Mint als kurzer Akzent, Gold für Hinweise.
+ *
+ * Mint, Gold und Lavendel haben auf Weiß zu wenig Kontrast für Text und
+ * für die Umrisse von Eingabefeldern (unter 3:1). Text ist deshalb
+ * Anthrazit oder Nachtindigo, Feldrahmen nutzen den dunkleren Ton "line".
+ */
+@theme inline {
+  --color-night: #1e1b4b;
+  --color-night-soft: #4a4699;
+  --color-mint: #5dcaa5;
+  --color-gold: #ef9f27;
+  --color-lavender: #e8e6f4;
+  --color-line: #8582b8;
+  --color-ink: #2b2b2b;
+  --color-danger: #a4161a;
+  --font-sans: var(--font-outfit), system-ui, sans-serif;
+  --shadow-card: 0 4px 20px rgb(30 27 75 / 0.06);
+  --shadow-pop: 0 8px 30px rgb(30 27 75 / 0.14);
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background: #fff;
+  color: var(--color-ink);
+  line-height: 1.6;
+}
+
+h1,
+h2,
+h3 {
+  color: var(--color-night);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-night);
+  outline-offset: 2px;
+}
+
+@layer components {
+  /* Karte: Abschnitt des Formulars */
+  .card {
+    background: #fff;
+    border: 1px solid var(--color-lavender);
+    border-radius: 14px;
+    box-shadow: var(--shadow-card);
+    padding: 1.25rem;
+  }
+
+  @media (min-width: 40rem) {
+    .card {
+      padding: 1.75rem;
+    }
+  }
+
+  /* Abschnittstitel: klein, gesperrt, mit kurzer Mint-Linie */
+  .card-title {
+    position: relative;
+    padding-bottom: 0.5rem;
+    font-size: 0.8125rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-night-soft);
+  }
+
+  .card-title::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 2.5rem;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--color-mint);
+  }
+
+  .field-label {
+    display: block;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    color: var(--color-night);
+  }
+
+  .field-hint {
+    margin-top: 0.25rem;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    color: rgb(43 43 43 / 0.75);
+  }
+
+  .field-error {
+    margin-top: 0.5rem;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: var(--color-danger);
+  }
+
+  /* Uhrzeit, Datum, Suche */
+  .text-input {
+    min-height: 3rem;
+    border: 1.5px solid var(--color-line);
+    border-radius: 12px;
+    background: #fff;
+    padding: 0 1rem;
+    font-size: 1.0625rem;
+    color: var(--color-night);
+    transition: border-color 0.15s ease;
+  }
+
+  .text-input:hover,
+  .text-input:focus {
+    border-color: var(--color-night);
+  }
+
+  /* Hinweiskasten in Gold, Variante in Mint */
+  .hint-box {
+    background: rgb(239 159 39 / 0.12);
+    border-left: 4px solid var(--color-gold);
+    border-radius: 0 12px 12px 0;
+    padding: 0.75rem 1rem;
+    font-size: 0.9375rem;
+  }
+
+  .hint-box-mint {
+    background: rgb(93 202 165 / 0.14);
+    border-left-color: var(--color-mint);
+  }
+
+  /* Abhängige Folgefrage, eingerückt mit Mint-Linie */
+  .sub-block {
+    margin-top: 1rem;
+    border-left: 3px solid var(--color-mint);
+    padding-left: 1rem;
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    min-height: 3.25rem;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--color-night);
+    padding: 0.75rem 1.75rem;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    color: #fff;
+    cursor: pointer;
+    transition: background 0.2s ease;
+  }
+
+  .btn-primary:hover {
+    background: var(--color-night-soft);
+  }
+
+  .text-link {
+    color: var(--color-night);
+    text-decoration: underline;
+    text-decoration-color: var(--color-mint);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+
+  .text-link:hover {
+    color: var(--color-night-soft);
+  }
+}
