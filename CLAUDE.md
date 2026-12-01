@@ -164,5 +164,6 @@ Stand: Phasen 1 bis 4 und 6 sind umgesetzt und deployt. Offen ist Phase 5 (Go-li
 
 - Rechtliche Formulierungen (Satzung, Schülerticket, § 71 SchulG LSA) vor Veröffentlichung gegen die aktuellen Unterlagen der Stadt prüfen.
 - Schulliste (`src/data/schools.json`): Quellen sind die StER-Übersicht der weiterführenden Schulen und die Grundschul-Adressliste auf magdeburg.de. Offen ist die Kennzeichnung `both`: derzeit die zehn Förderschulen und die Freie Waldorfschule, das ist eine Annahme und muss geprüft werden.
-- Datenschutzerklärung und Impressum: Text durch den Vorstand.
+- Impressum: Der Footer verlinkt wie bei der Schulmesse-App auf `stadtelternrat-magdeburg.de/impressum`.
+- Datenschutzerklärung: Entwurf nach dem Vorbild der Schulmesse-App, noch nicht vom Vorstand freigegeben. Offen sind die Speicherdauer der Meldungen und die Angaben zu Vercel und Neon (Auftragsverarbeitung).
 - Endgültige Formulierungen der Problemarten.

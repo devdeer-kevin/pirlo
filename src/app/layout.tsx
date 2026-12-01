@@ -74,9 +74,14 @@ export default function RootLayout({
                   </a>
                 </li>
                 <li>
-                  <Link className="text-link" href="/impressum">
+                  {/* Wie bei der Schulmesse-App: das Impressum der Hauptseite. */}
+                  <a
+                    className="text-link"
+                    href="https://stadtelternrat-magdeburg.de/impressum/"
+                    rel="noopener"
+                  >
                     Impressum
-                  </Link>
+                  </a>
                 </li>
                 <li>
                   <Link className="text-link" href="/datenschutz">
