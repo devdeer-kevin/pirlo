@@ -48,6 +48,8 @@ const transit = transitJson as Transit;
 export const lines = transit.lines;
 export const gtfsVersion = transit.version;
 export const transitSource = transit.source;
+/** Kennungen aller Haltestellen im Fahrplandatensatz. */
+export const transitStopIds = Object.keys(transit.stops);
 
 export function getSchool(id: string | null): School | undefined {
   return schools.find((s) => s.id === id);

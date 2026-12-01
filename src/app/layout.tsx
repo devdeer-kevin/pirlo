@@ -56,7 +56,7 @@ export default function RootLayout({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-xl flex-1 px-4 py-8">
+        <main className="flex-1">
           {children}
         </main>
 

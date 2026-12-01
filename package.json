@@ -11,10 +11,12 @@
     "test": "node --test \"src/**/*.test.ts\"",
     "import-gtfs": "node scripts/import-gtfs.mts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "hash-password": "node scripts/hash-password.mts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
+    "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
     "next": "16.4.6",
     "react": "19.3.0",

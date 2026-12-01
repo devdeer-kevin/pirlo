@@ -29,6 +29,7 @@ npm run dev
 | `npm run build`     | Produktions-Build                       |
 | `npm run db:generate` | Migration aus `src/db/schema.ts` erzeugen |
 | `npm run db:migrate`  | Migrationen auf die Datenbank anwenden   |
+| `npm run hash-password -- name` | Eintrag für `VORSTAND_ACCOUNTS` erzeugen |
 | `npm run import-gtfs` | Fahrplandaten neu erzeugen (siehe unten) |
 
 Die CI (`.github/workflows/ci.yml`) führt dieselben Schritte aus.
@@ -42,6 +43,9 @@ Die CI (`.github/workflows/ci.yml`) führt dieselben Schritte aus.
 - `src/lib/options.ts` feste Auswahllisten (gespeichert werden nur Schlüssel)
 - `src/lib/data.ts` Zugriff auf Schulliste und Fahrplandaten
 - `src/app/actions.ts` Server Actions: Formular-Token und Speichern
+- `src/app/vorstand/` Login, Auswertung und CSV-Export
+- `src/lib/stats.ts` Vorfälle bilden, zählen, CSV erzeugen
+- `src/lib/session.ts` Konten und signierte Sitzung
 - `src/db/` Drizzle-Schema und Verbindung, Migrationen in `drizzle/`
 - `src/lib/spam.ts` signierter Zeitstempel und IP-Hash für das Rate-Limit
 - `scripts/import-gtfs.mts` GTFS-Import für `src/data/transit.json`
@@ -74,6 +78,30 @@ Spam-Schutz: Honeypot-Feld, Mindestausfüllzeit von 3 Sekunden über einen
 signierten Zeitstempel, höchstens 5 Meldungen pro Stunde und 20 pro Tag je
 IP-Hash. Der Hash wechselt täglich, die Zähler löscht der Cron nach 24
 Stunden. An der Meldung selbst hängen weder IP noch Zeitpunkt.
+
+## Vorstandsbereich
+
+Unter `/vorstand` liegt die Auswertung: Meldungen und Vorfälle nach
+Zeitraum, Linie, Haltestelle, Schule, Problemart und Ticketart, der Filter
+"Nur Beförderungspflicht" und zwei CSV-Exporte (alle Meldungen, aggregierte
+Vorfälle). Ein Vorfall ist die Gruppe aller Meldungen mit gleicher Linie,
+Richtung, Problem-Haltestelle, Datum und Soll-Abfahrt.
+
+Konten stehen in der Umgebungsvariable `VORSTAND_ACCOUNTS` als
+`name:bcrypt-hash`, mehrere mit Komma getrennt. Einen Eintrag erzeugen:
+
+```bash
+npm run hash-password -- benutzername
+```
+
+Das Skript fragt das Passwort verdeckt ab (mindestens 12 Zeichen) und gibt
+den Eintrag aus. Den Wert in Vercel unter Environment Variables für
+Production eintragen und neu deployen. Ein Konto entfernen heißt: Eintrag
+aus der Variable löschen und neu deployen.
+
+Die Sitzung ist ein signiertes HTTP-only-Cookie, gültig 8 Stunden und nur
+für `/vorstand`. Anmeldeversuche sind auf 10 pro Stunde und 30 pro Tag je
+IP-Hash begrenzt.
 
 ## Fahrplandaten aktualisieren
 
