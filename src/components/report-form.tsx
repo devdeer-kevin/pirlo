@@ -9,6 +9,7 @@ import {
   type SubmitResult,
 } from "@/app/actions";
 import { ChoiceGroup } from "@/components/choice-group";
+import { PickerInput } from "@/components/picker-input";
 import { SearchableSelect } from "@/components/searchable-select";
 import {
   getDirection,
@@ -495,15 +496,16 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
             <p id="reportDateOther-hint" className="field-hint">
               Montag bis Freitag, nicht in der Zukunft.
             </p>
-            <input
+            <PickerInput
               id="reportDateOther"
               type="date"
+              placeholder="Datum auswählen"
               max={today}
               value={draft.reportDate ?? ""}
               onChange={(e) => update({ reportDate: e.target.value || null })}
               aria-describedby={`reportDateOther-hint${otherDateError ? " reportDateOther-error" : ""}`}
               aria-invalid={otherDateError ? true : undefined}
-              className="text-input mt-3 w-56 max-w-full"
+              className="mt-3 w-56 max-w-full"
             />
             {draft.reportDate && !otherDateProblem && (
               <p className="field-hint mt-2!" aria-live="polite">
@@ -683,14 +685,15 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
             Uhrzeit laut Fahrplan an der Haltestelle, an der das Problem
             auftrat.
           </p>
-          <input
+          <PickerInput
             id="scheduledTime"
             type="time"
+            placeholder="Uhrzeit auswählen"
             value={draft.scheduledTime ?? ""}
             onChange={(e) => update({ scheduledTime: e.target.value || null })}
             aria-describedby={`scheduledTime-hint${errors.scheduledTime ? " scheduledTime-error" : ""}`}
             aria-invalid={errors.scheduledTime ? true : undefined}
-            className="text-input mt-3 w-40"
+            className="mt-3 w-48"
           />
           {departureTimes.length > 0 && (
             <button
