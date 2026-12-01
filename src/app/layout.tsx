@@ -39,16 +39,16 @@ export default function RootLayout({
     <html lang="de" className={`${outfit.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <header className="border-b border-lavender">
-          <div className="mx-auto flex w-full max-w-xl items-center justify-between gap-4 px-4 py-4">
+          <div className="page-width flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-4">
             <Link href="/" className="inline-block shrink-0 rounded-sm">
               <Image
                 src={logo}
                 alt="Stadtelternrat Magdeburg"
                 priority
-                className="h-11 w-auto"
+                className="h-9 w-auto sm:h-11"
               />
             </Link>
-            <p className="hidden text-right text-xs leading-tight font-bold tracking-wider text-night-soft uppercase sm:block">
+            <p className="ml-auto text-right text-[0.6875rem] leading-tight font-bold tracking-wider text-night-soft uppercase sm:text-xs">
               Meldeformular
               <br />
               Schülerbeförderung
@@ -61,7 +61,7 @@ export default function RootLayout({
         </main>
 
         <footer className="mt-8 border-t border-lavender text-sm">
-          <div className="mx-auto w-full max-w-xl space-y-3 px-4 py-6">
+          <div className="page-width space-y-3 py-6">
             <nav aria-label="Rechtliches und Links">
               <ul className="flex flex-wrap gap-x-5 gap-y-2">
                 <li>

@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function LoginPage() {
   return (
-    <div className="mx-auto w-full max-w-md px-4 py-8">
+    <div className="page-width py-8">
       <h1 className="text-3xl leading-tight">Vorstandsbereich</h1>
       <p className="mt-3">
         Auswertung der Meldungen zur Schülerbeförderung. Der Zugang ist dem

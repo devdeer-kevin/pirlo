@@ -24,7 +24,7 @@ const INCIDENT_LIMIT = 100;
 
 export default function VorstandPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-8">
+    <div data-wide className="page-width py-8">
       {/* Sitzung und Daten gibt es erst zur Anfrage, nicht beim Build. */}
       <Suspense fallback={<p className="field-hint">Die Auswertung wird geladen.</p>}>
         <Dashboard searchParams={searchParams} />
