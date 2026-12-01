@@ -42,9 +42,6 @@ type Transit = {
   lines: Line[];
 };
 
-/** true, solange Meldungen nur geprüft, aber noch nicht gespeichert werden. */
-export const IS_PREVIEW = true;
-
 export const schools = schoolsJson as School[];
 const transit = transitJson as Transit;
 

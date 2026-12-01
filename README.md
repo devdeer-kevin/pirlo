@@ -6,7 +6,7 @@ und Phasen stehen in [CLAUDE.md](CLAUDE.md).
 
 ## Stand
 
-Das Formular prüft alle Eingaben, speichert aber noch nichts. Die Schulliste
+Meldungen werden geprüft und in Postgres (Neon) gespeichert. Die Schulliste
 (`src/data/schools.json`) enthält 72 Schulen: Grundschulen, weiterführende
 Schulen und Förderschulen. Linien, Richtungen und Haltestellen der MVB
 stehen in `src/data/transit.json` und stammen aus dem GTFS-Import.
@@ -27,6 +27,8 @@ npm run dev
 | `npm run typecheck` | TypeScript ohne Ausgabe                 |
 | `npm test`          | Unit-Tests (Datumslogik, Node-Testrunner) |
 | `npm run build`     | Produktions-Build                       |
+| `npm run db:generate` | Migration aus `src/db/schema.ts` erzeugen |
+| `npm run db:migrate`  | Migrationen auf die Datenbank anwenden   |
 | `npm run import-gtfs` | Fahrplandaten neu erzeugen (siehe unten) |
 
 Die CI (`.github/workflows/ci.yml`) führt dieselben Schritte aus.
@@ -39,8 +41,39 @@ Die CI (`.github/workflows/ci.yml`) führt dieselben Schritte aus.
 - `src/lib/schema.ts` zod-Schema, gemeinsam für Client und Server
 - `src/lib/options.ts` feste Auswahllisten (gespeichert werden nur Schlüssel)
 - `src/lib/data.ts` Zugriff auf Schulliste und Fahrplandaten
+- `src/app/actions.ts` Server Actions: Formular-Token und Speichern
+- `src/db/` Drizzle-Schema und Verbindung, Migrationen in `drizzle/`
+- `src/lib/spam.ts` signierter Zeitstempel und IP-Hash für das Rate-Limit
 - `scripts/import-gtfs.mts` GTFS-Import für `src/data/transit.json`
 - `src/fonts/` Outfit als WOFF2, selbst gehostet (SIL Open Font License)
+
+## Datenbank und Umgebungsvariablen
+
+Die Datenbank kommt über die Neon-Integration im Vercel Marketplace (Region
+Frankfurt). Vercel setzt `DATABASE_URL` im Projekt selbst. Zusätzlich
+braucht das Projekt zwei eigene Variablen, siehe `.env.example`:
+
+- `APP_SECRET` signiert den Formular-Zeitstempel und salzt den IP-Hash
+- `CRON_SECRET` schützt den täglichen Cron `/api/cron/cleanup`
+
+Migrationen laufen automatisch bei jedem Production-Build auf Vercel
+(`buildCommand` in `vercel.json`), vor `next build`. Schlägt eine Migration
+fehl, bricht der Build ab und die bisherige Version bleibt online.
+Preview-Builds migrieren nicht, weil sie dieselbe Datenbank nutzen.
+
+Nach einer Änderung an `src/db/schema.ts`: `npm run db:generate`, die neue
+Datei in `drizzle/` prüfen und committen. Der nächste Push auf `main`
+wendet sie an.
+
+Die Variablen der Datenbank sind in Vercel nur für Production und Preview
+gesetzt. Lokal läuft das Formular deshalb ohne Datenbank: Alles bis zum
+Speichern funktioniert, das Absenden endet mit einer Fehlermeldung. Für
+lokale Tests `APP_SECRET` und `CRON_SECRET` in `.env.local` setzen.
+
+Spam-Schutz: Honeypot-Feld, Mindestausfüllzeit von 3 Sekunden über einen
+signierten Zeitstempel, höchstens 5 Meldungen pro Stunde und 20 pro Tag je
+IP-Hash. Der Hash wechselt täglich, die Zähler löscht der Cron nach 24
+Stunden. An der Meldung selbst hängen weder IP noch Zeitpunkt.
 
 ## Fahrplandaten aktualisieren
 

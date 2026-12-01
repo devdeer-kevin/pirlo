@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { getFormToken, submitReport, type SubmitResult } from "@/app/actions";
 import { ChoiceGroup } from "@/components/choice-group";
 import { SearchableSelect } from "@/components/searchable-select";
 import {
-  IS_PREVIEW,
   getDirection,
   getLine,
   getSchool,
@@ -67,6 +67,18 @@ const FIELD_ERRORS: Record<ReportField, string> = {
 };
 
 const FIELD_ORDER = Object.keys(FIELD_ERRORS) as ReportField[];
+
+/** Meldungen des Servers, wenn das Speichern nicht geklappt hat. */
+const SUBMIT_ERRORS: Record<Exclude<SubmitResult, { ok: true }>["error"], string> = {
+  rate_limited:
+    "Von Ihrem Anschluss kamen in kurzer Zeit sehr viele Meldungen. Bitte versuchen Sie es später noch einmal.",
+  expired:
+    "Das Formular war zu lange geöffnet. Bitte senden Sie die Meldung noch einmal ab.",
+  invalid:
+    "Die Angaben konnten nicht geprüft werden. Bitte laden Sie die Seite neu und versuchen Sie es noch einmal.",
+  server:
+    "Die Meldung konnte gerade nicht gespeichert werden. Bitte versuchen Sie es in einigen Minuten noch einmal.",
+};
 
 type DateMode = "today" | "last" | "other";
 type Errors = Partial<Record<ReportField, string>>;
@@ -157,12 +169,6 @@ function Confirmation({ onAgain }: { onAgain: () => void }) {
         Der Stadtelternrat Magdeburg wertet alle Meldungen aus und übergibt sie
         gesammelt an die MVB und die Landeshauptstadt Magdeburg.
       </p>
-      {IS_PREVIEW && (
-        <p className="hint-box mt-4">
-          Hinweis: Dies ist eine Testversion. Ihre Meldung wurde nicht
-          gespeichert.
-        </p>
-      )}
       <p className="mt-3 text-ink/75">
         War auch eine weitere Fahrt betroffen, zum Beispiel ein Anschluss?
         Dann senden Sie bitte für jede Fahrt eine eigene Meldung.
@@ -277,8 +283,31 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
     setRemember(false);
   }
 
-  function handleSubmit(event: React.FormEvent) {
+  // Signierter Zeitstempel für die Mindestausfüllzeit, vom Server geholt.
+  const tokenRef = useRef<string | null>(null);
+  const [honeypot, setHoneypot] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const submitErrorRef = useRef<HTMLParagraphElement>(null);
+
+  function refreshToken() {
+    return getFormToken()
+      .then((token) => {
+        tokenRef.current = token;
+      })
+      .catch(() => {
+        tokenRef.current = null;
+      });
+  }
+
+  useEffect(() => {
+    void refreshToken();
+  }, []);
+
+  async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+    if (submitting) return;
+    setSubmitError(null);
     // Datum zum Zeitpunkt des Absendens prüfen, nicht des Seitenaufrufs.
     const result = createReportSchema(berlinToday()).safeParse(draft);
 
@@ -300,6 +329,27 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
     }
 
     const report = result.data;
+    setSubmitting(true);
+    let response: SubmitResult;
+    try {
+      response = await submitReport({
+        report,
+        token: tokenRef.current,
+        website: honeypot,
+      });
+    } catch {
+      // Zum Beispiel keine Verbindung.
+      response = { ok: false, error: "server" };
+    }
+    if (!response.ok) {
+      // Nach Ablauf gleich einen frischen Zeitstempel holen.
+      if (response.error === "expired") await refreshToken();
+      setSubmitting(false);
+      setSubmitError(SUBMIT_ERRORS[response.error]);
+      requestAnimationFrame(() => submitErrorRef.current?.focus());
+      return;
+    }
+
     if (remember) {
       saveRoute({
         schoolId: report.schoolId,
@@ -314,7 +364,6 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
       clearSavedRoute();
     }
 
-    // Phase 1: Die Meldung wird geprüft, aber noch nicht gespeichert.
     onSubmitted();
   }
 
@@ -331,11 +380,6 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
           Straßenbahn der MVB nicht pünktlich zur Schule gekommen? Melden Sie
           es hier anonym. Bitte senden Sie eine Meldung pro betroffener Fahrt.
         </p>
-        {IS_PREVIEW && (
-          <p className="hint-box mt-4">
-            Testversion: Meldungen werden noch nicht gespeichert.
-          </p>
-        )}
         {saved && (
           <p className="hint-box hint-box-mint mt-4">
             Ihre gespeicherte Strecke ist vorbelegt.{" "}
@@ -697,11 +741,38 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
         </div>
       </div>
 
+      {/* Honeypot gegen Bots: für Menschen unsichtbar und nicht erreichbar. */}
+      <div aria-hidden="true" className="absolute -left-[9999px] size-px overflow-hidden">
+        <label>
+          Website (bitte leer lassen)
+          <input
+            type="text"
+            name="website"
+            tabIndex={-1}
+            autoComplete="off"
+            value={honeypot}
+            onChange={(e) => setHoneypot(e.target.value)}
+          />
+        </label>
+      </div>
+
+      {submitError && (
+        <p
+          ref={submitErrorRef}
+          tabIndex={-1}
+          role="alert"
+          className="rounded-r-xl border-l-4 border-danger bg-danger/5 px-4 py-3 font-bold text-danger"
+        >
+          {submitError}
+        </p>
+      )}
+
       <button
         type="submit"
-        className="btn-primary"
+        disabled={submitting}
+        className="btn-primary disabled:cursor-wait disabled:opacity-70"
       >
-        Meldung absenden
+        {submitting ? "Meldung wird gesendet" : "Meldung absenden"}
       </button>
     </form>
   );
