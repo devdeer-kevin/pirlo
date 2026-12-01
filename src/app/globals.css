@@ -132,6 +132,22 @@ body:has([data-wide]) {
     transition: border-color 0.15s ease;
   }
 
+  /*
+   * iOS Safari setzt den Wert von Uhrzeit- und Datumsfeldern sonst oben
+   * links in das Feld statt mittig, und zentriert ihn waagerecht.
+   */
+  input[type="time"].text-input,
+  input[type="date"].text-input {
+    appearance: none;
+    display: flex;
+    align-items: center;
+  }
+
+  input.text-input::-webkit-date-and-time-value {
+    margin: 0;
+    text-align: left;
+  }
+
   /* Auswahlfelder: gleiche Höhe wie die Eingabefelder, eigener Pfeil. */
   select.text-input {
     appearance: none;

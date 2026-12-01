@@ -690,7 +690,7 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
             onChange={(e) => update({ scheduledTime: e.target.value || null })}
             aria-describedby={`scheduledTime-hint${errors.scheduledTime ? " scheduledTime-error" : ""}`}
             aria-invalid={errors.scheduledTime ? true : undefined}
-            className="text-input mt-3 block w-40"
+            className="text-input mt-3 w-40"
           />
           {departureTimes.length > 0 && (
             <button
