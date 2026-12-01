@@ -6,6 +6,8 @@ Rechtlicher Hintergrund: Nach § 71 SchulG LSA ist die Landeshauptstadt Magdebur
 
 URL: `meldung.stadtelternrat-magdeburg.de`
 
+Alle anderen Adressen (`*.vercel.app`, Previews) sind Test-Adressen und senden `X-Robots-Tag: noindex, nofollow` (`src/proxy.ts`).
+
 ## Grundsätze
 
 - Alles wird selbst gebaut. Keine WordPress-Plugins, keine Formular-SaaS, keine Drittanbieter-Widgets.
