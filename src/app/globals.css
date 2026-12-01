@@ -43,6 +43,24 @@ h3 {
   letter-spacing: -0.01em;
 }
 
+/*
+ * Kein einzelnes Wort in der letzten Zeile: Überschriften und Feldtitel
+ * verteilen ihre Zeilen gleichmäßig, Fließtext vermeidet Einzelwörter am
+ * Absatzende.
+ */
+h1,
+h2,
+h3,
+legend,
+.field-label {
+  text-wrap: balance;
+}
+
+p,
+li {
+  text-wrap: pretty;
+}
+
 :focus-visible {
   outline: 2px solid var(--color-night);
   outline-offset: 2px;

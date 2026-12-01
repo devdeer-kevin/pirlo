@@ -417,13 +417,19 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-6">
       <div>
-        <h1 className="text-3xl leading-tight">
-          Störung auf dem Schulweg melden
+        {/*
+          Die Überschrift soll auch am Handy in eine Zeile passen. Sie ist
+          rund 12,5-mal so breit wie ihre Schriftgröße, deshalb schrumpft
+          die Schrift auf schmalen Geräten mit der verfügbaren Breite.
+        */}
+        <h1 className="text-[min(1.875rem,calc((100vw-2rem)/12.6))] leading-tight">
+          Störung auf dem Schulweg?
         </h1>
         <p className="mt-3">
-          Ist Ihr Kind wegen eines Ausfalls oder einer Störung bei Bus oder
-          Straßenbahn der MVB nicht pünktlich zur Schule gekommen? Melden Sie
-          es hier anonym. Bitte senden Sie eine Meldung pro betroffener Fahrt.
+          Melden Sie anonym, wenn Sie oder Ihr Kind wegen eines Ausfalls oder
+          einer Störung bei Bus oder Straßenbahn der MVB nicht pünktlich zur
+          Schule gekommen sind. Bitte senden Sie eine Meldung pro betroffener
+          Fahrt.
         </p>
         {saved && (
           <p className="hint-box hint-box-mint mt-4">
