@@ -45,8 +45,8 @@ h3 {
 
 /*
  * Kein einzelnes Wort in der letzten Zeile: Überschriften und Feldtitel
- * verteilen ihre Zeilen gleichmäßig, Fließtext vermeidet Einzelwörter am
- * Absatzende.
+ * verteilen ihre Zeilen gleichmäßig. Fließtext bleibt beim normalen
+ * Umbruch, weil Safari die Zeilen sonst sichtbar verkürzt.
  */
 h1,
 h2,
@@ -54,11 +54,6 @@ h3,
 legend,
 .field-label {
   text-wrap: balance;
-}
-
-p,
-li {
-  text-wrap: pretty;
 }
 
 :focus-visible {
