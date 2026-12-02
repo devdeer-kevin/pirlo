@@ -9,6 +9,14 @@ export type Option<V extends string = string> = {
   readonly hint?: string;
 };
 
+/** Richtung des Schulwegs. */
+export const TRIP_TYPES = [
+  { value: "to_school", label: "Zur Schule" },
+  { value: "from_school", label: "Nach Hause bzw. zum Hort" },
+] as const satisfies readonly Option[];
+
+export type TripType = (typeof TRIP_TYPES)[number]["value"];
+
 export const SCHOOL_LEVELS = [
   { value: "primary", label: "Grundschule" },
   { value: "secondary", label: "Weiterführende Schule" },
@@ -32,6 +40,7 @@ export const CHILDREN_COUNTS = [
 export const PROBLEM_TYPES = [
   { value: "cancelled", label: "Fahrt fiel aus" },
   { value: "delayed", label: "Fahrzeug verspätet" },
+  { value: "ended_early", label: "Fahrt endete vorzeitig" },
   { value: "too_full", label: "Zu voll, Kind wurde nicht mitgenommen" },
   { value: "early", label: "Zu früh abgefahren" },
   { value: "missed_connection", label: "Anschluss verpasst" },
@@ -46,12 +55,13 @@ export const VEHICLE_DELAYS = [
   { value: "over_30", label: "über 30 Min" },
 ] as const satisfies readonly Option[];
 
-export const SCHOOL_DELAYS = [
-  { value: "on_time", label: "Nein, pünktlich" },
+/** Folge der Störung: wie viel später am Ziel angekommen, egal welcher Weg. */
+export const ARRIVAL_DELAYS = [
+  { value: "on_time", label: "Pünktlich" },
   { value: "up_to_15", label: "bis 15 Min" },
   { value: "15_to_30", label: "15 bis 30 Min" },
   { value: "over_30", label: "über 30 Min" },
-  { value: "not_arrived", label: "gar nicht angekommen" },
+  { value: "not_arrived", label: "Gar nicht angekommen" },
 ] as const satisfies readonly Option[];
 
 export const INFO_SOURCES = [

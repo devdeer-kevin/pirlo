@@ -7,6 +7,9 @@
  * keine Rolle spielen. Client und Server nutzen dieselben Funktionen.
  */
 
+// Mit Dateiendung, damit der Node-Testrunner die Datei ohne Bundler findet.
+import { earliestReportDate } from "./retention.ts";
+
 export const TIME_ZONE = "Europe/Berlin";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -84,13 +87,15 @@ export function lastSchoolDay(today: string): string {
 
 /**
  * Regeln für ein Meldedatum: echter Kalendertag, Mo bis Fr, nicht in der
- * Zukunft. Nach hinten gibt es keine Grenze.
+ * Zukunft und nicht vor dem frühesten zulässigen Tag (heute minus 14 Tage
+ * oder der 1. August des laufenden Schuljahres, je nachdem, was später ist).
+ * Client und Server prüfen mit derselben Funktion.
  */
 export function isValidReportDate(iso: string, today: string): boolean {
   if (!isIsoDate(iso) || !isIsoDate(today)) return false;
   if (!isWeekday(iso)) return false;
   // ISO-Strings lassen sich lexikografisch vergleichen.
-  return iso <= today;
+  return iso <= today && iso >= earliestReportDate(today);
 }
 
 /** "Freitag" */

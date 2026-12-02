@@ -9,9 +9,10 @@ import {
   CHILDREN_COUNTS,
   INFO_SOURCES,
   PROBLEM_TYPES,
-  SCHOOL_DELAYS,
+  ARRIVAL_DELAYS,
   SCHOOL_LEVELS,
   TICKET_TYPES,
+  TRIP_TYPES,
   VEHICLE_DELAYS,
   valuesOf,
 } from "./options";
@@ -21,6 +22,7 @@ export function createReportSchema(today: string) {
   return z
     .object({
       reportDate: z.string(),
+      tripType: z.enum(valuesOf(TRIP_TYPES)),
       schoolId: z.string(),
       schoolLevel: z.enum(valuesOf(SCHOOL_LEVELS)),
       ticketType: z.enum(valuesOf(TICKET_TYPES)),
@@ -33,9 +35,9 @@ export function createReportSchema(today: string) {
       scheduledTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
       problemType: z.enum(valuesOf(PROBLEM_TYPES)),
       vehicleDelay: z.enum(valuesOf(VEHICLE_DELAYS)).nullable(),
-      schoolDelay: z.enum(valuesOf(SCHOOL_DELAYS)),
+      arrivalDelay: z.enum(valuesOf(ARRIVAL_DELAYS)),
       infoSource: z.enum(valuesOf(INFO_SOURCES)).nullable(),
-      privacyAccepted: z.literal(true),
+      privacyAcknowledged: z.literal(true),
     })
     .superRefine((v, ctx) => {
       const issue = (path: keyof typeof v) =>
@@ -76,5 +78,5 @@ export type ReportField = keyof Report;
 
 /** Formularzustand: wie eine Meldung, aber noch mit Lücken. */
 export type ReportDraft = {
-  [K in ReportField]: K extends "privacyAccepted" ? boolean : Report[K] | null;
+  [K in ReportField]: K extends "privacyAcknowledged" ? boolean : Report[K] | null;
 };

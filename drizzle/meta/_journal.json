@@ -8,6 +8,13 @@
       "when": 1796122093380,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796213724704,
+      "tag": "0001_heimweg",
+      "breakpoints": true
     }
   ]
 }

@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { lineLabel, lines, schools, stopName, transitStopIds } from "@/lib/data";
-import { PROBLEM_TYPES } from "@/lib/options";
+import { berlinToday } from "@/lib/dates";
+import { PROBLEM_TYPES, TRIP_TYPES } from "@/lib/options";
+import { retentionNotice } from "@/lib/retention";
 import { countBy, germanDate, toIncidents, type GroupCount } from "@/lib/stats";
 import {
   currentUser,
@@ -42,6 +44,9 @@ async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
   const incidents = toIncidents(rows);
   const children = incidents.reduce((total, i) => total + i.children, 0);
   const query = filtersToQuery(filters);
+  // Derselbe Stichtag wie im Löschlauf (src/lib/retention.ts), berechnet auf
+  // dem Server in Europe/Berlin.
+  const retention = retentionNotice(berlinToday());
   const exportHref = (kind: string) =>
     `/vorstand/export/${kind}${query ? `?${query}` : ""}`;
 
@@ -59,6 +64,16 @@ async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
         </form>
       </div>
 
+      <p
+        className={
+          retention.urgent
+            ? "hint-box font-bold text-night"
+            : "field-hint mt-0!"
+        }
+      >
+        {retention.text}
+      </p>
+
       <form method="get" className="card">
         <h2 className="card-title">Filter</h2>
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -67,6 +82,9 @@ async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
           </Field>
           <Field label="Bis" htmlFor="bis">
             <input id="bis" name="bis" type="date" defaultValue={filters.bis} className="text-input w-full" />
+          </Field>
+          <Field label="Weg" htmlFor="weg">
+            <Select id="weg" value={filters.weg} options={TRIP_TYPES.map((t) => [t.value, t.label])} />
           </Field>
           <Field label="Linie" htmlFor="linie">
             <Select id="linie" value={filters.linie} options={lines.map((l) => [l.id, lineLabel(l)])} />
@@ -95,6 +113,11 @@ async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
             defaultChecked={filters.pflicht}
             className="mt-0.5 size-5 shrink-0 accent-night"
           />
+          {/*
+            TODO (rechtlich prüfen): Der Bezug auf § 71 SchulG LSA wurde mit
+            der Erweiterung um den Heimweg nicht neu formuliert. Zu klären
+            ist, ob die Beförderungspflicht für Heimweg und Hort gleich gilt.
+          */}
           <span>
             Nur Beförderungspflicht
             <span className="field-hint block">
@@ -135,6 +158,10 @@ async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
             Alle Meldungen als CSV ({rows.length})
           </a>
         </div>
+        <p className="field-hint mt-3!">
+          Alle Meldungen als CSV: Nur für den internen Gebrauch. An MVB und
+          Stadt gehen ausschließlich Auswertungen.
+        </p>
       </div>
 
       {rows.length === 0 ? (

@@ -20,7 +20,7 @@ const outfit = localFont({
 
 const SITE_NAME = "Meldeformular Schülerbeförderung";
 const DESCRIPTION =
-  "Bus oder Straßenbahn der MVB ausgefallen oder verspätet und Ihr Kind kam zu spät zur Schule? Melden Sie es anonym beim Stadtelternrat Magdeburg. Ohne Anmeldung, in zwei Minuten.";
+  "Bus oder Straßenbahn der MVB ausgefallen oder verspätet und Ihr Kind kam zu spät zur Schule oder nach Hause? Melden Sie es anonym beim Stadtelternrat Magdeburg. Ohne Anmeldung, in zwei Minuten.";
 
 export const metadata: Metadata = {
   // Canonical- und Vorschau-Adressen zeigen auf die Produktionsadresse,

@@ -1,7 +1,7 @@
 # Meldeformular Schülerbeförderung (StER Magdeburg)
 
 Anonymes Meldeformular des Stadtelternrats Magdeburg für Ausfälle und
-Störungen bei Bus und Straßenbahn auf dem Weg zur Schule. Ziele, Grundsätze
+Störungen bei Bus und Straßenbahn auf dem Schulweg (Hin- und Heimweg). Ziele, Grundsätze
 und Phasen stehen in [CLAUDE.md](CLAUDE.md).
 
 ## Stand

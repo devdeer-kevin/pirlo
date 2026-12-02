@@ -10,6 +10,7 @@ import {
 } from "@/app/actions";
 import { ChoiceGroup } from "@/components/choice-group";
 import { PickerInput } from "@/components/picker-input";
+import { earliestReportDate } from "@/lib/retention";
 import { SearchableSelect } from "@/components/searchable-select";
 import {
   getDirection,
@@ -33,14 +34,17 @@ import {
   CHILDREN_COUNTS,
   INFO_SOURCES,
   PROBLEM_TYPES,
-  SCHOOL_DELAYS,
+  ARRIVAL_DELAYS,
   SCHOOL_LEVELS,
   TICKET_TYPES,
+  TRIP_TYPES,
+  type TripType,
   VEHICLE_DELAYS,
 } from "@/lib/options";
 import {
+  clearAllSavedRoutes,
   clearSavedRoute,
-  loadSavedRoute,
+  loadSavedRoutes,
   saveRoute,
   type SavedRoute,
 } from "@/lib/saved-route";
@@ -53,6 +57,7 @@ import {
 /** Fehlermeldungen je Feld, in der Reihenfolge des Formulars. */
 const FIELD_ERRORS: Record<ReportField, string> = {
   reportDate: "Bitte wählen Sie den Tag aus.",
+  tripType: "Bitte wählen Sie den Weg aus.",
   schoolId: "Bitte wählen Sie die Schule aus.",
   schoolLevel: "Bitte wählen Sie den Schulbereich aus.",
   ticketType: "Bitte wählen Sie das Schülerticket aus.",
@@ -66,10 +71,10 @@ const FIELD_ERRORS: Record<ReportField, string> = {
   scheduledTime: "Bitte geben Sie die planmäßige Abfahrt als Uhrzeit an.",
   problemType: "Bitte wählen Sie aus, was passiert ist.",
   vehicleDelay: "Bitte wählen Sie aus, wie stark das Fahrzeug verspätet war.",
-  schoolDelay:
-    "Bitte geben Sie an, ob Ihr Kind zu spät in der Schule angekommen ist.",
+  arrivalDelay: "Bitte geben Sie an, wie viel später die Ankunft war.",
   infoSource: "Bitte prüfen Sie die Angabe zur Information.",
-  privacyAccepted: "Bitte bestätigen Sie den Hinweis zum Datenschutz.",
+  privacyAcknowledged:
+    "Bitte bestätigen Sie, dass Sie die Datenschutzerklärung zur Kenntnis genommen haben.",
 };
 
 const FIELD_ORDER = Object.keys(FIELD_ERRORS) as ReportField[];
@@ -89,25 +94,35 @@ const SUBMIT_ERRORS: Record<Exclude<SubmitResult, { ok: true }>["error"], string
 type DateMode = "today" | "last" | "other";
 type Errors = Partial<Record<ReportField, string>>;
 
-function emptyDraft(saved: SavedRoute | null): ReportDraft {
+/** Die Felder, die "Meine Strecke merken" vorbelegt, oder leer. */
+function routeFields(saved: SavedRoute | null) {
   return {
-    reportDate: null,
     schoolId: saved?.schoolId ?? null,
     schoolLevel: saved?.schoolLevel ?? null,
     ticketType: saved?.ticketType ?? null,
-    childrenCount: "1",
     lineId: saved?.lineId ?? null,
     directionId: saved?.directionId ?? null,
     fromStopId: saved?.fromStopId ?? null,
     toStopId: saved?.toStopId ?? null,
     // Vorbelegt mit der Einstiegshaltestelle.
     incidentStopId: saved?.fromStopId ?? null,
+  } satisfies Partial<ReportDraft>;
+}
+
+function emptyDraft(): ReportDraft {
+  return {
+    reportDate: null,
+    // Der Weg hat keine Vorbelegung. Erst mit seiner Wahl wird die dazu
+    // gespeicherte Strecke eingesetzt.
+    tripType: null,
+    ...routeFields(null),
+    childrenCount: "1",
     scheduledTime: null,
     problemType: null,
     vehicleDelay: null,
-    schoolDelay: null,
+    arrivalDelay: null,
     infoSource: null,
-    privacyAccepted: false,
+    privacyAcknowledged: false,
   };
 }
 
@@ -172,12 +187,14 @@ function Confirmation({ onAgain }: { onAgain: () => void }) {
         Vielen Dank für Ihre Meldung
       </h2>
       <p className="mt-3">
-        Der Stadtelternrat Magdeburg wertet alle Meldungen aus und übergibt sie
-        gesammelt an die MVB und die Landeshauptstadt Magdeburg.
+        Der Stadtelternrat Magdeburg wertet alle Meldungen aus. An die MVB und
+        die Landeshauptstadt Magdeburg gehen ausschließlich Auswertungen,
+        keine einzelnen Meldungen.
       </p>
       <p className="mt-3 text-ink/75">
-        War auch eine weitere Fahrt betroffen, zum Beispiel ein Anschluss?
-        Dann senden Sie bitte für jede Fahrt eine eigene Meldung.
+        War auch eine weitere Fahrt betroffen, zum Beispiel ein Anschluss
+        oder der Rückweg? Dann senden Sie bitte für jede Fahrt eine eigene
+        Meldung.
       </p>
       <button
         type="button"
@@ -192,18 +209,24 @@ function Confirmation({ onAgain }: { onAgain: () => void }) {
 
 function Form({ onSubmitted }: { onSubmitted: () => void }) {
   const [today] = useState(() => berlinToday());
-  const [saved, setSaved] = useState(() => loadSavedRoute());
-  const [draft, setDraft] = useState(() => emptyDraft(saved));
+  const [savedRoutes, setSavedRoutes] = useState(() => loadSavedRoutes());
+  const hasSavedRoute = Object.values(savedRoutes).some(Boolean);
+  const [draft, setDraft] = useState(emptyDraft);
   const [dateMode, setDateMode] = useState<DateMode | null>(null);
   // Solange die Problem-Haltestelle nicht eigens gewählt wurde, folgt sie
   // der Einstiegshaltestelle.
   const [incidentTouched, setIncidentTouched] = useState(false);
-  const [remember, setRemember] = useState(saved !== null);
+  const [remember, setRemember] = useState(hasSavedRoute);
   const [errors, setErrors] = useState<Errors>({});
   const summaryRef = useRef<HTMLDivElement>(null);
 
   const todayIsSchoolDay = isWeekday(today);
   const lastDay = lastSchoolDay(today);
+  // Frühester zulässiger Tag: heute minus 14 Tage oder der 1. August des
+  // laufenden Schuljahres, je nachdem, was später ist.
+  const earliestDay = earliestReportDate(today);
+  // Anfang August liegt der letzte Werktag noch im abgelaufenen Schuljahr.
+  const lastDayAllowed = lastDay >= earliestDay;
   // Sofortiger Hinweis, wenn im Datumswähler ein unzulässiger Tag steht.
   // Der native Wähler kann Wochenenden nicht sperren.
   const otherDateProblem =
@@ -211,9 +234,11 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
       ? undefined
       : draft.reportDate > today
         ? "Der Tag liegt in der Zukunft."
-        : !isWeekday(draft.reportDate)
-          ? "Das ist ein Samstag oder Sonntag. Bitte wählen Sie einen Tag von Montag bis Freitag."
-          : undefined;
+        : draft.reportDate < earliestDay
+          ? `Der Tag liegt zu weit zurück. Frühester möglicher Tag ist ${formatWithYear(earliestDay)}.`
+          : !isWeekday(draft.reportDate)
+            ? "Das ist ein Samstag oder Sonntag. Bitte wählen Sie einen Tag von Montag bis Freitag."
+            : undefined;
   const otherDateError = otherDateProblem ?? errors.reportDate;
 
   const school = getSchool(draft.schoolId);
@@ -223,9 +248,10 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
   const fromIndex = draft.fromStopId ? stopIds.indexOf(draft.fromStopId) : -1;
   const stopOption = (id: string) => ({ value: id, label: stopName(id) });
 
-  // Vorschläge für die Soll-Abfahrt an der Problem-Haltestelle.
+  // Vorschläge für die Soll-Abfahrt an der Problem-Haltestelle. Der Fahrplan
+  // liegt nur für den Vormittag vor, für den Heimweg gibt es deshalb keine.
   const departureKey =
-    draft.directionId && draft.incidentStopId
+    draft.tripType !== "from_school" && draft.directionId && draft.incidentStopId
       ? `${draft.directionId}|${draft.incidentStopId}`
       : null;
   const [loadedDepartures, setLoadedDepartures] = useState<{
@@ -279,6 +305,23 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
     });
   }
 
+  function chooseTrip(trip: TripType) {
+    if (trip === draft.tripType) return;
+    const saved = savedRoutes[trip];
+    if (saved) {
+      // Die für diesen Weg gespeicherte Strecke einsetzen.
+      setIncidentTouched(false);
+      update({ tripType: trip, ...routeFields(saved) });
+    } else if (draft.tripType !== null) {
+      // Wechsel auf einen Weg ohne gespeicherte Strecke: Felder leeren,
+      // damit nichts vom anderen Weg übernommen wird.
+      setIncidentTouched(false);
+      update({ tripType: trip, ...routeFields(null) });
+    } else {
+      update({ tripType: trip });
+    }
+  }
+
   function chooseSchool(id: string) {
     const level = getSchool(id)?.level;
     update({
@@ -323,8 +366,8 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
   }
 
   function forgetRoute() {
-    clearSavedRoute();
-    setSaved(null);
+    clearAllSavedRoutes();
+    setSavedRoutes({ to_school: null, from_school: null });
     setRemember(false);
   }
 
@@ -396,7 +439,7 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
     }
 
     if (remember) {
-      saveRoute({
+      saveRoute(report.tripType, {
         schoolId: report.schoolId,
         schoolLevel: report.schoolLevel,
         ticketType: report.ticketType,
@@ -406,7 +449,7 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
         toStopId: report.toStopId,
       });
     } else {
-      clearSavedRoute();
+      clearSavedRoute(report.tripType);
     }
 
     onSubmitted();
@@ -417,9 +460,13 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-6">
       <div className="empty:hidden">
-        {saved && (
+        {hasSavedRoute && (
           <p className="hint-box hint-box-mint">
-            Ihre gespeicherte Strecke ist vorbelegt.{" "}
+            {draft.tripType === null
+              ? "Auf diesem Gerät ist eine Strecke gespeichert. Sie wird vorbelegt, sobald Sie den Weg wählen."
+              : savedRoutes[draft.tripType]
+                ? "Ihre gespeicherte Strecke für diesen Weg ist vorbelegt."
+                : "Für diesen Weg ist keine Strecke gespeichert."}{" "}
             <button
               type="button"
               onClick={forgetRoute}
@@ -469,11 +516,15 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
             ...(todayIsSchoolDay
               ? [{ value: "today", label: "Heute", hint: formatShort(today) } as const]
               : []),
-            {
-              value: "last",
-              label: lastSchoolDayLabel(today),
-              hint: formatShort(lastDay),
-            },
+            ...(lastDayAllowed
+              ? [
+                  {
+                    value: "last",
+                    label: lastSchoolDayLabel(today),
+                    hint: formatShort(lastDay),
+                  } as const,
+                ]
+              : []),
             { value: "other", label: "Anderer Tag", hint: "Datum wählen" },
           ]}
           value={dateMode}
@@ -486,12 +537,13 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
               Welcher Tag?
             </label>
             <p id="reportDateOther-hint" className="field-hint">
-              Montag bis Freitag, nicht in der Zukunft.
+              Montag bis Freitag, frühestens {formatWithYear(earliestDay)}.
             </p>
             <PickerInput
               id="reportDateOther"
               type="date"
               placeholder="Datum auswählen"
+              min={earliestDay}
               max={today}
               value={draft.reportDate ?? ""}
               onChange={(e) => update({ reportDate: e.target.value || null })}
@@ -517,7 +569,17 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
         )}
       </div>
 
-      {/* 2 Schule, 3 Schulbereich */}
+      {/* 2 Weg */}
+      <ChoiceGroup
+        name="tripType"
+        legend="Welcher Weg?"
+        options={TRIP_TYPES}
+        value={draft.tripType}
+        onChange={chooseTrip}
+        error={errors.tripType}
+      />
+
+      {/* 3 Schule, 4 Schulbereich */}
       <div>
         <SearchableSelect
           name="schoolId"
@@ -738,14 +800,14 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
         )}
       </div>
 
-      {/* 14 Zu spät in der Schule */}
+      {/* Folge der Störung, für beide Wege gleich gefragt */}
       <ChoiceGroup
-        name="schoolDelay"
-        legend="Kam Ihr Kind zu spät in der Schule an?"
-        options={SCHOOL_DELAYS}
-        value={draft.schoolDelay}
-        onChange={(v) => update({ schoolDelay: v })}
-        error={errors.schoolDelay}
+        name="arrivalDelay"
+        legend="Wie viel später angekommen?"
+        options={ARRIVAL_DELAYS}
+        value={draft.arrivalDelay}
+        onChange={(v) => update({ arrivalDelay: v })}
+        error={errors.arrivalDelay}
       />
 
       {/* 15 Information */}
@@ -763,7 +825,7 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
         </div>
       </section>
 
-      {/* Strecke merken, 16 Datenschutz */}
+      {/* Strecke merken, Kenntnisnahme der Datenschutzerklärung */}
       <div className="card space-y-5">
         <label className="flex cursor-pointer items-start gap-3">
           <input
@@ -776,20 +838,20 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
             Meine Strecke auf diesem Gerät merken
             <span className="field-hint block">
               Schule, Schülerticket, Linie, Richtung und Haltestellen bleiben
-              nur in diesem Browser gespeichert und sind beim nächsten Mal
-              vorbelegt.
+              nur in diesem Browser gespeichert, getrennt für den Weg zur
+              Schule und den Heimweg, und sind beim nächsten Mal vorbelegt.
             </span>
           </span>
         </label>
 
-        <div id="field-privacyAccepted" className="scroll-mt-4">
+        <div id="field-privacyAcknowledged" className="scroll-mt-4">
           <label className="flex cursor-pointer items-start gap-3">
             <input
               type="checkbox"
-              checked={draft.privacyAccepted}
-              onChange={(e) => update({ privacyAccepted: e.target.checked })}
-              aria-describedby={errors.privacyAccepted ? "privacy-error" : undefined}
-              aria-invalid={errors.privacyAccepted ? true : undefined}
+              checked={draft.privacyAcknowledged}
+              onChange={(e) => update({ privacyAcknowledged: e.target.checked })}
+              aria-describedby={errors.privacyAcknowledged ? "privacy-error" : undefined}
+              aria-invalid={errors.privacyAcknowledged ? true : undefined}
               className="mt-0.5 size-5 shrink-0 accent-night"
             />
             <span>
@@ -801,13 +863,12 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
               >
                 Datenschutzerklärung
               </Link>{" "}
-              gelesen und bin mit der Verarbeitung meiner Angaben
-              einverstanden.
+              zur Kenntnis genommen.
             </span>
           </label>
-          {errors.privacyAccepted && (
+          {errors.privacyAcknowledged && (
             <p id="privacy-error" className="field-error">
-              {errors.privacyAccepted}
+              {errors.privacyAcknowledged}
             </p>
           )}
         </div>

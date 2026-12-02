@@ -5,6 +5,7 @@
 
 export type ReportRow = {
   reportDate: string;
+  tripType: string;
   schoolId: string;
   schoolLevel: string;
   ticketType: string;
@@ -17,7 +18,7 @@ export type ReportRow = {
   scheduledTime: string;
   problemType: string;
   vehicleDelay: string | null;
-  schoolDelay: string;
+  arrivalDelay: string;
   infoSource: string | null;
   gtfsVersion: string;
 };
@@ -39,6 +40,8 @@ export type Incident = {
   children: number;
   freeTicketReports: number;
   problemTypes: string[];
+  /** Wege, die in den Meldungen dieses Vorfalls vorkommen. */
+  tripTypes: string[];
 };
 
 /** "07:12:00" aus Postgres wird zu "07:12". */
@@ -78,6 +81,7 @@ export function toIncidents(rows: ReportRow[]): Incident[] {
         children: 0,
         freeTicketReports: 0,
         problemTypes: [],
+        tripTypes: [],
       };
       map.set(key, incident);
     }
@@ -86,6 +90,9 @@ export function toIncidents(rows: ReportRow[]): Incident[] {
     if (row.ticketType === "free") incident.freeTicketReports++;
     if (!incident.problemTypes.includes(row.problemType)) {
       incident.problemTypes.push(row.problemType);
+    }
+    if (!incident.tripTypes.includes(row.tripType)) {
+      incident.tripTypes.push(row.tripType);
     }
   }
   return [...map.values()].sort(

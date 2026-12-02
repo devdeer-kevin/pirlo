@@ -1,13 +1,25 @@
 /**
- * "Meine Strecke merken": Opt-in, nur im localStorage dieses Geräts.
- * Jeder Zugriff steht in try/catch, weil localStorage fehlen oder gesperrt
- * sein kann (privater Modus, blockierte Website-Daten).
+ * "Meine Strecke merken": Opt-in, nur im localStorage dieses Geräts, je Weg
+ * (zur Schule, nach Hause) ein eigener Eintrag. Jeder Zugriff steht in
+ * try/catch, weil localStorage fehlen oder gesperrt sein kann (privater
+ * Modus, blockierte Website-Daten).
  */
 import { z } from "zod";
 import { getDirection, getSchool } from "./data";
-import { SCHOOL_LEVELS, TICKET_TYPES, valuesOf } from "./options";
+import {
+  SCHOOL_LEVELS,
+  TICKET_TYPES,
+  TRIP_TYPES,
+  valuesOf,
+  type TripType,
+} from "./options";
 
-const STORAGE_KEY = "ster-meldung-strecke";
+const STORAGE_KEYS: Record<TripType, string> = {
+  to_school: "ster-meldung-strecke-to_school",
+  from_school: "ster-meldung-strecke-from_school",
+};
+/** Schlüssel aus der Zeit vor der Trennung nach Weg. Wird nur noch gelöscht. */
+const LEGACY_KEY = "ster-meldung-strecke";
 
 const savedRouteSchema = z.object({
   schoolId: z.string(),
@@ -20,6 +32,7 @@ const savedRouteSchema = z.object({
 });
 
 export type SavedRoute = z.infer<typeof savedRouteSchema>;
+export type SavedRoutes = Record<TripType, SavedRoute | null>;
 
 /** Prüft die gespeicherte Strecke gegen die aktuellen Listen. */
 function isStillValid(route: SavedRoute): boolean {
@@ -35,9 +48,9 @@ function isStillValid(route: SavedRoute): boolean {
   return from !== -1 && to > from;
 }
 
-export function loadSavedRoute(): SavedRoute | null {
+function load(trip: TripType): SavedRoute | null {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(STORAGE_KEYS[trip]);
     if (!raw) return null;
     const parsed = savedRouteSchema.safeParse(JSON.parse(raw));
     if (!parsed.success || !isStillValid(parsed.data)) return null;
@@ -47,18 +60,38 @@ export function loadSavedRoute(): SavedRoute | null {
   }
 }
 
-export function saveRoute(route: SavedRoute): boolean {
+/** Die gespeicherten Strecken beider Wege. */
+export function loadSavedRoutes(): SavedRoutes {
+  return Object.fromEntries(
+    valuesOf(TRIP_TYPES).map((trip) => [trip, load(trip)]),
+  ) as SavedRoutes;
+}
+
+export function saveRoute(trip: TripType, route: SavedRoute): boolean {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(route));
+    window.localStorage.setItem(STORAGE_KEYS[trip], JSON.stringify(route));
     return true;
   } catch {
     return false;
   }
 }
 
-export function clearSavedRoute(): void {
+/** Entfernt die Strecke eines Wegs. */
+export function clearSavedRoute(trip: TripType): void {
   try {
-    window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(STORAGE_KEYS[trip]);
+  } catch {
+    // Nichts zu tun: ohne Zugriff ist auch nichts gespeichert.
+  }
+}
+
+/** "Gespeicherte Strecke löschen": entfernt die Einträge beider Wege. */
+export function clearAllSavedRoutes(): void {
+  try {
+    for (const key of Object.values(STORAGE_KEYS)) {
+      window.localStorage.removeItem(key);
+    }
+    window.localStorage.removeItem(LEGACY_KEY);
   } catch {
     // Nichts zu tun: ohne Zugriff ist auch nichts gespeichert.
   }

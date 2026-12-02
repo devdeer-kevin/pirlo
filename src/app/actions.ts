@@ -76,8 +76,10 @@ export async function submitReport(input: unknown): Promise<SubmitResult> {
     });
     if (!allowed) return { ok: false, error: "rate_limited" };
 
-    const { privacyAccepted: _consent, ...values } = parsed.data;
-    void _consent;
+    // Die Kenntnisnahme der Datenschutzerklärung wird geprüft, aber nicht
+    // gespeichert.
+    const { privacyAcknowledged: _acknowledged, ...values } = parsed.data;
+    void _acknowledged;
     await getDb().insert(reports).values({ ...values, gtfsVersion });
     return { ok: true };
   } catch (error) {

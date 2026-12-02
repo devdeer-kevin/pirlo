@@ -12,9 +12,10 @@ import {
   CHILDREN_COUNTS,
   INFO_SOURCES,
   PROBLEM_TYPES,
-  SCHOOL_DELAYS,
+  ARRIVAL_DELAYS,
   SCHOOL_LEVELS,
   TICKET_TYPES,
+  TRIP_TYPES,
   VEHICLE_DELAYS,
   type Option,
 } from "@/lib/options";
@@ -37,6 +38,8 @@ export async function currentUser(): Promise<string | null> {
 export type Filters = {
   von?: string;
   bis?: string;
+  /** Weg: 'to_school' oder 'from_school'. */
+  weg?: string;
   linie?: string;
   schule?: string;
   problem?: string;
@@ -61,6 +64,7 @@ export function parseFilters(params: Params): Filters {
   return {
     von: date("von"),
     bis: date("bis"),
+    weg: TRIP_TYPES.some((t) => t.value === get("weg")) ? get("weg") : undefined,
     linie: get("linie"),
     schule: get("schule"),
     problem: get("problem"),
@@ -71,7 +75,7 @@ export function parseFilters(params: Params): Filters {
 
 export function filtersToQuery(filters: Filters): string {
   const query = new URLSearchParams();
-  for (const key of ["von", "bis", "linie", "schule", "problem", "haltestelle"] as const) {
+  for (const key of ["von", "bis", "weg", "linie", "schule", "problem", "haltestelle"] as const) {
     if (filters[key]) query.set(key, filters[key]);
   }
   if (filters.pflicht) query.set("pflicht", "1");
@@ -82,6 +86,7 @@ export async function loadReports(filters: Filters): Promise<ReportRow[]> {
   const where: SQL[] = [];
   if (filters.von) where.push(gte(reports.reportDate, filters.von));
   if (filters.bis) where.push(lte(reports.reportDate, filters.bis));
+  if (filters.weg) where.push(eq(reports.tripType, filters.weg));
   if (filters.linie) where.push(eq(reports.lineId, filters.linie));
   if (filters.schule) where.push(eq(reports.schoolId, filters.schule));
   if (filters.problem) where.push(eq(reports.problemType, filters.problem));
@@ -92,6 +97,7 @@ export async function loadReports(filters: Filters): Promise<ReportRow[]> {
   return getDb()
     .select({
       reportDate: reports.reportDate,
+      tripType: reports.tripType,
       schoolId: reports.schoolId,
       schoolLevel: reports.schoolLevel,
       ticketType: reports.ticketType,
@@ -104,7 +110,7 @@ export async function loadReports(filters: Filters): Promise<ReportRow[]> {
       scheduledTime: reports.scheduledTime,
       problemType: reports.problemType,
       vehicleDelay: reports.vehicleDelay,
-      schoolDelay: reports.schoolDelay,
+      arrivalDelay: reports.arrivalDelay,
       infoSource: reports.infoSource,
       gtfsVersion: reports.gtfsVersion,
     })
@@ -129,12 +135,14 @@ export const names = {
   stop: stopName,
   problem: (value: string) => label(PROBLEM_TYPES, value),
   ticket: (value: string) => label(TICKET_TYPES, value),
+  trip: (value: string) => label(TRIP_TYPES, value),
 };
 
 export function reportsCsv(rows: ReportRow[]): string {
   return toCsv(
     [
       "Datum",
+      "Weg",
       "Schule",
       "Schulbereich",
       "Schülerticket",
@@ -147,12 +155,13 @@ export function reportsCsv(rows: ReportRow[]): string {
       "Planmäßige Abfahrt",
       "Problem",
       "Verspätung Fahrzeug",
-      "Verspätung in der Schule",
+      "Später angekommen",
       "Information",
       "Fahrplanstand",
     ],
     rows.map((r) => [
       germanDate(r.reportDate),
+      names.trip(r.tripType),
       names.school(r.schoolId),
       label(SCHOOL_LEVELS, r.schoolLevel),
       names.ticket(r.ticketType),
@@ -165,7 +174,7 @@ export function reportsCsv(rows: ReportRow[]): string {
       shortTime(r.scheduledTime),
       names.problem(r.problemType),
       label(VEHICLE_DELAYS, r.vehicleDelay),
-      label(SCHOOL_DELAYS, r.schoolDelay),
+      label(ARRIVAL_DELAYS, r.arrivalDelay),
       label(INFO_SOURCES, r.infoSource),
       r.gtfsVersion,
     ]),
@@ -176,6 +185,7 @@ export function incidentsCsv(incidents: Incident[]): string {
   return toCsv(
     [
       "Datum",
+      "Weg",
       "Linie",
       "Richtung",
       "Haltestelle",
@@ -187,6 +197,7 @@ export function incidentsCsv(incidents: Incident[]): string {
     ],
     incidents.map((i) => [
       germanDate(i.reportDate),
+      i.tripTypes.map(names.trip).join(", "),
       names.line(i.lineId),
       names.direction(i.lineId, i.directionId),
       names.stop(i.incidentStopId),

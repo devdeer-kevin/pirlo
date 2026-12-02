@@ -50,13 +50,21 @@ export default function Datenschutz() {
       </Section>
 
       <Section title="3. Zweck des Meldeformulars">
+        {/*
+          TODO (rechtlich prüfen): Der Hinweis auf § 71 SchulG LSA wurde mit
+          der Erweiterung um den Heimweg bewusst nicht neu formuliert. Zu
+          klären ist, ob Trägerschaft und Beförderungspflicht den Heimweg und
+          den Weg zum Hort in gleicher Weise erfassen.
+        */}
         <p>
           Eltern melden hier, wenn ihr Kind wegen eines Ausfalls oder einer
           Störung bei Bus oder Straßenbahn der Magdeburger Verkehrsbetriebe
-          (MVB) nicht pünktlich zur Schule gekommen ist. Der Stadtelternrat
-          Magdeburg wertet die Meldungen aus und übergibt die Ergebnisse
-          gesammelt an die MVB und die Landeshauptstadt Magdeburg, die nach
-          § 71 SchulG LSA Träger der Schülerbeförderung ist.
+          (MVB) nicht pünktlich zur Schule oder nach der Schule nicht
+          pünktlich nach Hause bzw. zum Hort gekommen ist. Der Stadtelternrat
+          Magdeburg wertet die Meldungen aus. An die MVB und die
+          Landeshauptstadt Magdeburg, die nach § 71 SchulG LSA Träger der
+          Schülerbeförderung ist, gehen ausschließlich Auswertungen, keine
+          einzelnen Meldungen.
         </p>
       </Section>
 
@@ -68,11 +76,12 @@ export default function Datenschutz() {
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>Datum der Fahrt</li>
+          <li>Weg: zur Schule oder nach Hause bzw. zum Hort</li>
           <li>Schule und Schulbereich</li>
           <li>Art des Schülertickets und Zahl der betroffenen Kinder</li>
           <li>Linie, Richtung, Einstiegs-, Ziel- und Problem-Haltestelle</li>
           <li>planmäßige Abfahrt</li>
-          <li>Art des Problems und Dauer der Verspätung</li>
+          <li>Art des Problems, Verspätung des Fahrzeugs und wie viel später die Ankunft war</li>
           <li>ob und wie Sie über die Störung informiert wurden</li>
           <li>Stand der verwendeten Fahrplandaten</li>
         </ul>
@@ -83,21 +92,25 @@ export default function Datenschutz() {
           zuordnen.
         </p>
         <p>
-          Soweit die Angaben im Einzelfall dennoch einen Bezug zu einer Person
-          haben können, beruht die Verarbeitung auf Ihrer Einwilligung, die Sie
-          vor dem Absenden erteilen (Art. 6 Abs. 1 lit. a DSGVO).
+          Soweit Angaben im Einzelfall dennoch einen Bezug zu einer Person
+          haben können, beruht die Verarbeitung auf Art. 6 Abs. 1 lit. f
+          DSGVO. Das berechtigte Interesse liegt darin, Störungen in der
+          Schülerbeförderung zu dokumentieren und gegenüber der MVB und der
+          Landeshauptstadt Magdeburg zu belegen.
         </p>
       </Section>
 
       <Section title="5. Weitergabe und Speicherdauer">
         <p>
+          Einzelne Meldungen gibt der Stadtelternrat Magdeburg nicht weiter.
           An die MVB und die Landeshauptstadt Magdeburg gehen ausschließlich
-          die oben genannten Angaben und daraus gebildete Auswertungen.
+          Auswertungen, in denen Meldungen zusammengefasst sind, zum Beispiel
+          nach Linie, Haltestelle, Schule und Zeitraum.
         </p>
         <p>
-          Die Meldungen bleiben gespeichert, solange der Stadtelternrat
-          Magdeburg sie für die Auswertung und für Gespräche mit der MVB und
-          der Stadt benötigt.
+          Die Meldungen werden nach dem Ende des Schuljahres gelöscht, in dem
+          sie abgegeben wurden, jeweils am 1. August. Die daraus gebildeten
+          Auswertungen bleiben erhalten.
         </p>
       </Section>
 
@@ -109,21 +122,28 @@ export default function Datenschutz() {
           IP-Adresse, Datum und Uhrzeit, die aufgerufene Seite sowie Browser
           und Betriebssystem, um die Seiten auszuliefern und den Betrieb
           abzusichern. Diese Protokolldaten sind von den Meldungen getrennt.
+          Vercel bewahrt die Laufzeitprotokolle höchstens einen Tag auf.
         </p>
         <p>
           Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Das berechtigte
           Interesse liegt im sicheren und zuverlässigen Betrieb des Angebots.
-          Mit Vercel besteht ein Vertrag über die Auftragsverarbeitung. Vercel
-          ist nach dem EU-US Data Privacy Framework zertifiziert (Art. 45
-          DSGVO).
+          Vercel ist nach dem EU-US Data Privacy Framework zertifiziert
+          (Art. 45 DSGVO).
         </p>
       </Section>
 
       <Section title="7. Datenbank">
         <p>
-          Die Meldungen liegen in einer Datenbank des Anbieters Neon, die über
-          Vercel eingebunden ist. Standort der Datenbank ist Frankfurt am
-          Main.
+          Die Meldungen liegen in einer Datenbank des Dienstes Neon, den die
+          Databricks, Inc. (USA) betreibt. Die Datenbank ist über Vercel
+          eingebunden. Standort der Datenbank ist Frankfurt am Main. In der
+          Datenbank liegen nur die in Abschnitt 4 genannten Angaben und die
+          Prüfwerte aus Abschnitt 8.
+        </p>
+        <p>
+          Mit der Databricks, Inc. besteht ein Vertrag über die
+          Auftragsverarbeitung.
+          Rechtsgrundlage ist wie in Abschnitt 6 Art. 6 Abs. 1 lit. f DSGVO.
         </p>
       </Section>
 
@@ -134,8 +154,8 @@ export default function Datenschutz() {
           IP-Adresse und einem geheimen, täglich wechselnden Zusatz ein
           Prüfwert gebildet. Aus dem Prüfwert lässt sich die IP-Adresse nicht
           zurückrechnen. Er wird getrennt von den Meldungen gespeichert, hat
-          keinen Bezug zu einer einzelnen Meldung und wird nach 24 Stunden
-          gelöscht.
+          keinen Bezug zu einer einzelnen Meldung und wird spätestens nach 48
+          Stunden gelöscht.
         </p>
         <p>
           Zusätzlich prüft das Formular mit einem unsichtbaren Feld und einer
@@ -162,9 +182,10 @@ export default function Datenschutz() {
           Nur wenn Sie „Meine Strecke auf diesem Gerät merken“ ankreuzen,
           legt das Formular Schule, Schulbereich, Schülerticket, Linie,
           Richtung sowie Einstiegs- und Zielhaltestelle im Speicher Ihres
-          Browsers ab. Diese Angaben bleiben auf Ihrem Gerät und werden nicht
-          gesondert übertragen. Mit „Gespeicherte Strecke löschen“ im
-          Formular entfernen Sie sie jederzeit.
+          Browsers ab, getrennt für den Weg zur Schule und den Heimweg. Diese
+          Angaben bleiben auf Ihrem Gerät und werden nicht gesondert
+          übertragen. Mit „Gespeicherte Strecke löschen“ im Formular
+          entfernen Sie die Einträge für beide Wege jederzeit.
         </p>
         <p>
           Die Speicherung erfolgt auf Ihren ausdrücklichen Wunsch und ist
@@ -195,24 +216,19 @@ export default function Datenschutz() {
 
       <Section title="13. Ihre Rechte">
         <p>
-          Sie haben das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung
-          (Art. 16 DSGVO), Löschung (Art. 17 DSGVO), Einschränkung der
-          Verarbeitung (Art. 18 DSGVO) und Datenübertragbarkeit (Art. 20
-          DSGVO). Einer Verarbeitung auf Grundlage von Art. 6 Abs. 1 lit. f
-          DSGVO können Sie widersprechen (Art. 21 DSGVO). Eine erteilte
-          Einwilligung können Sie für die Zukunft widerrufen (Art. 7 Abs. 3
-          DSGVO).
+          Einer Verarbeitung auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO
+          können Sie widersprechen (Art. 21 DSGVO). Sie können sich außerdem
+          bei einer Aufsichtsbehörde beschweren. Zuständig ist der
+          Landesbeauftragte für den Datenschutz Sachsen-Anhalt.
         </p>
         <p>
-          Weil die Meldungen anonym gespeichert werden, kann der
-          Stadtelternrat Magdeburg eine einzelne Meldung nachträglich nicht
-          einer Person zuordnen und deshalb auch nicht heraussuchen, ändern
-          oder löschen.
-        </p>
-        <p>
-          Sie können sich außerdem bei einer Aufsichtsbehörde beschweren.
-          Zuständig ist der Landesbeauftragte für den Datenschutz
-          Sachsen-Anhalt.
+          Die Rechte auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16
+          DSGVO), Löschung (Art. 17 DSGVO), Einschränkung der Verarbeitung
+          (Art. 18 DSGVO) und Datenübertragbarkeit (Art. 20 DSGVO) bestehen
+          grundsätzlich. Weil der Stadtelternrat Magdeburg eine Meldung
+          keiner Person zuordnen kann, kann er diese Rechte nur erfüllen, wenn
+          Sie selbst Angaben machen, mit denen sich Ihre Meldung eindeutig
+          bestimmen lässt (Art. 11 DSGVO).
         </p>
       </Section>
 

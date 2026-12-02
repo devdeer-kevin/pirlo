@@ -53,10 +53,10 @@ test("isValidReportDate", () => {
   assert.equal(isValidReportDate("2026-11-27", today), true);
   assert.equal(isValidReportDate("2026-12-01", today), false); // Zukunft
   assert.equal(isValidReportDate("2026-11-28", today), false); // Samstag
-  // Nach hinten gibt es keine Grenze.
-  assert.equal(isValidReportDate("2026-11-13", today), true);
-  assert.equal(isValidReportDate("2025-09-01", today), true); // Montag im Vorjahr
-  assert.equal(isValidReportDate("2025-08-31", today), false); // Sonntag
+  // Höchstens 14 Tage zurück.
+  assert.equal(isValidReportDate("2026-11-16", today), true); // genau 14 Tage
+  assert.equal(isValidReportDate("2026-11-13", today), false); // 17 Tage
+  assert.equal(isValidReportDate("2025-09-01", today), false); // Vorjahr
   assert.equal(isValidReportDate("30.11.2026", today), false);
   assert.equal(isValidReportDate("", today), false);
 });
@@ -65,4 +65,16 @@ test("formatShort", () => {
   assert.equal(formatShort("2026-11-27"), "Fr., 27.11.");
   assert.equal(formatShort("2026-12-01"), "Di., 01.12.");
   assert.equal(formatWithYear("2025-09-01"), "Mo., 01.09.2025");
+});
+
+test("isValidReportDate: Anfang August zählt die Schuljahresgrenze", () => {
+  // 2. August 2027 ist ein Montag, der 30. Juli 2027 ein Freitag.
+  assert.equal(isValidReportDate("2027-08-02", "2027-08-02"), true);
+  assert.equal(isValidReportDate("2027-07-30", "2027-08-02"), false);
+  // Am 14. August (Samstag) sind Tage ab dem 1. August zulässig.
+  assert.equal(isValidReportDate("2027-08-02", "2027-08-14"), true);
+  assert.equal(isValidReportDate("2027-07-30", "2027-08-14"), false);
+  // Am 30. Juli zählt noch das laufende Schuljahr mit 14 Tagen.
+  assert.equal(isValidReportDate("2027-07-16", "2027-07-30"), true);
+  assert.equal(isValidReportDate("2027-07-15", "2027-07-30"), false);
 });

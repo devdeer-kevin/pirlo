@@ -16,6 +16,8 @@ import {
 export const reports = pgTable("reports", {
   id: uuid("id").primaryKey().defaultRandom(),
   reportDate: date("report_date").notNull(),
+  /** Weg: 'to_school' oder 'from_school'. */
+  tripType: text("trip_type").notNull(),
   schoolId: text("school_id").notNull(),
   schoolLevel: text("school_level").notNull(),
   ticketType: text("ticket_type").notNull(),
@@ -28,7 +30,7 @@ export const reports = pgTable("reports", {
   scheduledTime: time("scheduled_time").notNull(),
   problemType: text("problem_type").notNull(),
   vehicleDelay: text("vehicle_delay"),
-  schoolDelay: text("school_delay").notNull(),
+  arrivalDelay: text("arrival_delay").notNull(),
   infoSource: text("info_source"),
   /** Version des Fahrplandatensatzes beim Absenden. */
   gtfsVersion: text("gtfs_version").notNull(),
