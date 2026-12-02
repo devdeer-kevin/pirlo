@@ -2,7 +2,7 @@
 
 Anonymes Meldeformular des Stadtelternrats Magdeburg (StER). Eltern melden, wenn ihr Kind wegen eines Ausfalls oder einer Störung bei Bus oder Straßenbahn der MVB nicht pünktlich zur Schule oder nach der Schule nicht pünktlich nach Hause bzw. zum Hort gekommen ist. Der Stadtelternrat wertet die Meldungen aus. An die MVB bzw. die Stadt gehen ausschließlich Auswertungen, in denen Meldungen zusammengefasst sind, keine einzelnen Meldungen.
 
-Rechtlicher Hintergrund (TODO: rechtlich prüfen, ob Beförderungspflicht und Anspruch den Heimweg und den Weg zum Hort in gleicher Weise erfassen; der Absatz wurde mit der Erweiterung um den Heimweg bewusst nicht neu formuliert): Nach § 71 SchulG LSA ist die Landeshauptstadt Magdeburg Träger der Schülerbeförderung und muss anspruchsberechtigte Schülerinnen und Schüler unter zumutbaren Bedingungen zur Schule befördern. Wer anspruchsberechtigt ist, regelt die Satzung über die Schülerbeförderung der Landeshauptstadt Magdeburg. Seit dem Schuljahr 2023/24 gibt es das "Schülerticket Magdeburg" für alle Schülerinnen und Schüler mit Wohnsitz und Schule in Magdeburg: kostenfrei für Anspruchsberechtigte, als 9-Euro-Variante für alle anderen. Die Beförderungspflicht der Stadt gilt nur für die Kinder mit kostenfreiem Ticket. Melden dürfen alle, das Formular fragt die Ticketart ab, damit sich die Fälle mit Beförderungspflicht in der Auswertung filtern lassen. Das Formular erfasst beide Wege: zur Schule und nach Hause bzw. zum Hort (Feld "Weg").
+Rechtlicher Hintergrund: Nach § 71 SchulG LSA ist die Landeshauptstadt Magdeburg Träger der Schülerbeförderung und muss anspruchsberechtigte Schülerinnen und Schüler unter zumutbaren Bedingungen zur Schule befördern. Wer anspruchsberechtigt ist, regelt die Satzung über die Schülerbeförderung der Landeshauptstadt Magdeburg. Seit dem Schuljahr 2023/24 gibt es das "Schülerticket Magdeburg" für alle Schülerinnen und Schüler mit Wohnsitz und Schule in Magdeburg: kostenfrei für Anspruchsberechtigte, als 9-Euro-Variante für alle anderen. Die Beförderungspflicht der Stadt gilt nur für die Kinder mit kostenfreiem Ticket. Melden dürfen alle, das Formular fragt die Ticketart ab, damit sich die Fälle mit Beförderungspflicht in der Auswertung filtern lassen. Das Formular erfasst beide Wege: zur Schule und nach Hause bzw. zum Hort (Feld "Weg").
 
 URL: `meldung.stadtelternrat-magdeburg.de`
 
@@ -96,7 +96,7 @@ Bestätigungsseite mit Dank und einem Button "Weitere Meldung" (z. B. für den A
 
 - Keine Speicherung von IP-Adressen, User-Agent, Absendezeitpunkt oder sonstigen Metadaten an der Meldung. Gespeichert werden nur die Formularwerte.
 - Alle Werte sind Schlüssel aus festen Listen. Der Server lehnt alles ab, was nicht in den Listen steht.
-- Rate-Limit über einen gesalzenen SHA-256-Hash der IP. Der Salt wechselt täglich (abgeleitet aus einem Secret in den Env-Variablen und dem Datum). Die Hashes liegen in einer eigenen Tabelle ohne Bezug zu Meldungen. Der tägliche Cron löscht Zeilen, die älter als 24 Stunden sind; ein Prüfwert ist damit spätestens nach 48 Stunden gelöscht.
+- Rate-Limit über einen gesalzenen SHA-256-Hash der IP. Der Salt wechselt täglich (abgeleitet aus einem Secret in den Env-Variablen und dem Datum). Die Hashes liegen in einer eigenen Tabelle ohne Bezug zu Meldungen. Der tägliche Cron löscht Zeilen, die älter als 24 Stunden sind; ein Prüfwert ist damit spätestens am übernächsten Tag gelöscht. So steht es auch in der Datenschutzerklärung. Eine Angabe in Stunden wäre nicht gedeckt, weil Vercel den Cron im Hobby-Plan nicht minutengenau startet.
 - Rechtsgrundlage für alle Verarbeitungen mit Personenbezug ist Art. 6 Abs. 1 lit. f DSGVO. Die Pflicht-Checkbox am Ende des Formulars ist eine Kenntnisnahme, keine Einwilligung.
 - Weitergabe: Einzelne Meldungen werden nicht weitergegeben. An MVB und Stadt gehen nur Auswertungen. Der CSV-Export "alle Meldungen" ist nur für den internen Gebrauch und nur angemeldet im Vorstandsbereich erreichbar.
 - Löschfrist für Meldungen: Ein Schuljahr endet am 31. Juli. Ab dem 1. August löscht derselbe tägliche Cron (`/api/cron/cleanup`, kein zweiter Cron-Eintrag) alle Meldungen mit `report_date` bis zum 31. Juli desselben Jahres, berechnet in `Europe/Berlin`. Der Stichtag kommt aus `reportRetention` in `src/lib/retention.ts`. Auswertungen bleiben erhalten.
@@ -190,10 +190,15 @@ Stand: Phasen 1 bis 4 und 6 sind umgesetzt und deployt. Offen ist Phase 5 (Go-li
 - Erste Entscheidung: Für Version 1 nicht umsetzen, Bedarf nach dem Start prüfen.
 - Geänderte Entscheidung (ebenfalls 02.12.2026): Der Heimweg wird schon jetzt abgefragt. Umgesetzt sind das Feld "Weg" (`trip_type`), die neutral formulierte Folgenfrage "Wie viel später angekommen?" (`arrival_delay`), "Meine Strecke merken" getrennt nach Weg sowie Weg als Filter und CSV-Spalte in der Auswertung.
 
+**§ 71 SchulG LSA und der Heimweg: keine Prüfung nötig**
+- Datum: 02.12.2026
+- Herkunft: Rückfrage nach der Erweiterung um den Heimweg, ob Anspruch und Beförderungspflicht für Heimweg und Hort gleich gelten.
+- Entscheidung: Für das Formular unerheblich. Der Hinweis zu § 71 bleibt, wie er ist, die TODO-Markierungen sind entfernt.
+- Begründung: Entscheidend ist, dass sich die Wege in der Auswertung trennen lassen. Das leisten der Filter "Weg" und die Spalte "Weg" in beiden CSV-Exporten, auch zusammen mit "Nur Beförderungspflicht".
+
 ### Backlog
 
 - Soll-Abfahrten für den Heimweg: Der Import liefert nur 05:00 bis 10:59 Uhr. Für "Nach Hause bzw. zum Hort" gibt es deshalb nur die freie Uhrzeit.
-- Rechtliche Prüfung, ob der Hinweis zu § 71 SchulG LSA und der Filter "Nur Beförderungspflicht" für den Heimweg und den Weg zum Hort unverändert gelten (TODO-Markierungen in dieser Datei, in der Datenschutzerklärung und in der Vorstandsübersicht).
 
 ## Offene Punkte
 
@@ -201,5 +206,4 @@ Stand: Phasen 1 bis 4 und 6 sind umgesetzt und deployt. Offen ist Phase 5 (Go-li
 - Schulliste (`src/data/schools.json`): Quellen sind die StER-Übersicht der weiterführenden Schulen und die Grundschul-Adressliste auf magdeburg.de. Offen ist die Kennzeichnung `both`: derzeit die zehn Förderschulen und die Freie Waldorfschule, das ist eine Annahme und muss geprüft werden.
 - Impressum: Der Footer verlinkt wie bei der Schulmesse-App auf `stadtelternrat-magdeburg.de/impressum`.
 - Datenschutzerklärung: am 02.12.2026 nach Vorgabe überarbeitet (Rechtsgrundlage Art. 6 Abs. 1 lit. f, Weitergabe nur als Auswertung, Löschung am 1. August, kein Vertrag über die Auftragsverarbeitung mit Vercel im Hobby-Plan, Neon als Dienst der Databricks, Inc.).
-- Prüfwerte "spätestens nach 48 Stunden": Im Hobby-Plan startet Vercel den Cron irgendwann innerhalb der eingestellten Stunde. Im ungünstigsten Fall wird ein Prüfwert dadurch erst nach gut 48 Stunden gelöscht.
 - Endgültige Formulierungen der Problemarten.

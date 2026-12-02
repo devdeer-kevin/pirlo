@@ -50,12 +50,6 @@ export default function Datenschutz() {
       </Section>
 
       <Section title="3. Zweck des Meldeformulars">
-        {/*
-          TODO (rechtlich prüfen): Der Hinweis auf § 71 SchulG LSA wurde mit
-          der Erweiterung um den Heimweg bewusst nicht neu formuliert. Zu
-          klären ist, ob Trägerschaft und Beförderungspflicht den Heimweg und
-          den Weg zum Hort in gleicher Weise erfassen.
-        */}
         <p>
           Eltern melden hier, wenn ihr Kind wegen eines Ausfalls oder einer
           Störung bei Bus oder Straßenbahn der Magdeburger Verkehrsbetriebe
@@ -154,8 +148,8 @@ export default function Datenschutz() {
           IP-Adresse und einem geheimen, täglich wechselnden Zusatz ein
           Prüfwert gebildet. Aus dem Prüfwert lässt sich die IP-Adresse nicht
           zurückrechnen. Er wird getrennt von den Meldungen gespeichert, hat
-          keinen Bezug zu einer einzelnen Meldung und wird spätestens nach 48
-          Stunden gelöscht.
+          keinen Bezug zu einer einzelnen Meldung und wird spätestens am
+          übernächsten Tag gelöscht.
         </p>
         <p>
           Zusätzlich prüft das Formular mit einem unsichtbaren Feld und einer

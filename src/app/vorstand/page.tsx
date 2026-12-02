@@ -113,11 +113,6 @@ async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
             defaultChecked={filters.pflicht}
             className="mt-0.5 size-5 shrink-0 accent-night"
           />
-          {/*
-            TODO (rechtlich prüfen): Der Bezug auf § 71 SchulG LSA wurde mit
-            der Erweiterung um den Heimweg nicht neu formuliert. Zu klären
-            ist, ob die Beförderungspflicht für Heimweg und Hort gleich gilt.
-          */}
           <span>
             Nur Beförderungspflicht
             <span className="field-hint block">
