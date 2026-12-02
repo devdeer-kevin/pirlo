@@ -27,10 +27,10 @@ export default function Home() {
           Störung auf dem Schulweg?
         </h1>
         <p className="mt-3">
-          Melden Sie anonym, wenn Sie oder Ihr Kind wegen eines Ausfalls oder
-          einer Störung bei Bus oder Straßenbahn der MVB nicht pünktlich zur
-          Schule, nach Hause oder zum Hort gekommen sind. Bitte senden Sie
-          eine Meldung pro betroffener Fahrt.
+          Melden Sie anonym, wenn Ihr Kind wegen eines Ausfalls oder einer
+          Störung bei Bus oder Straßenbahn der MVB nicht pünktlich zur Schule,
+          nach Hause oder zum Hort gekommen ist. Bitte senden Sie eine Meldung
+          pro betroffener Fahrt.
         </p>
       </div>
       <ReportForm />

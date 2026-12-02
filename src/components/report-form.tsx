@@ -504,7 +504,7 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
       )}
 
       <section className="card" aria-labelledby="card-tag">
-        <h2 id="card-tag" className="card-title">Tag und Schule</h2>
+        <h2 id="card-tag" className="card-title">Tag, Weg und Schule</h2>
         <div className="mt-6 space-y-7">
       {/* 1 Datum */}
       <div>

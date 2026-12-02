@@ -17,6 +17,7 @@ SEO: Titel, Beschreibung, Open Graph und Canonical stehen in `src/app/layout.tsx
 - Keine Cookies im öffentlichen Formular, kein Tracking, keine Analytics, keine Google-Dienste, kein CAPTCHA, keine externen Fonts oder CDNs.
 - Mobile first. Die meisten Meldungen kommen morgens vom Handy.
 - Ansprache in der UI immer mit "Sie". Der Absender ist "der Stadtelternrat Magdeburg", nicht "wir".
+- Das Formular richtet sich an Eltern. Betroffen ist immer "Ihr Kind", nie "Sie oder Ihr Kind" (entschieden am 02.12.2026).
 - Keine Em-Dashes in UI-Texten.
 - In kleinen Schritten arbeiten: eine Phase (siehe unten) nach der anderen, jede Phase lauffähig und deploybar abschließen.
 
