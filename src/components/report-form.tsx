@@ -77,6 +77,9 @@ const FIELD_ERRORS: Record<ReportField, string> = {
     "Bitte bestätigen Sie, dass Sie die Datenschutzerklärung zur Kenntnis genommen haben.",
 };
 
+/** Ab dieser Uhrzeit gehören die Abfahrtsvorschläge zum Heimweg. */
+const HOME_DEPARTURES_FROM = "11:00";
+
 const FIELD_ORDER = Object.keys(FIELD_ERRORS) as ReportField[];
 
 /** Meldungen des Servers, wenn das Speichern nicht geklappt hat. */
@@ -248,10 +251,9 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
   const fromIndex = draft.fromStopId ? stopIds.indexOf(draft.fromStopId) : -1;
   const stopOption = (id: string) => ({ value: id, label: stopName(id) });
 
-  // Vorschläge für die Soll-Abfahrt an der Problem-Haltestelle. Der Fahrplan
-  // liegt nur für den Vormittag vor, für den Heimweg gibt es deshalb keine.
+  // Vorschläge für die Soll-Abfahrt an der Problem-Haltestelle.
   const departureKey =
-    draft.tripType !== "from_school" && draft.directionId && draft.incidentStopId
+    draft.directionId && draft.incidentStopId
       ? `${draft.directionId}|${draft.incidentStopId}`
       : null;
   const [loadedDepartures, setLoadedDepartures] = useState<{
@@ -273,9 +275,14 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
       cancelled = true;
     };
   }, [departureKey]);
+  // Zur Schule die Abfahrten am Vormittag, für den Heimweg die ab 11 Uhr.
+  // Ohne gewählten Weg gibt es noch keine Liste.
   const departureTimes =
-    loadedDepartures && loadedDepartures.key === departureKey
-      ? loadedDepartures.times
+    draft.tripType && loadedDepartures && loadedDepartures.key === departureKey
+      ? loadedDepartures.times.filter(
+          (time) =>
+            (time < HOME_DEPARTURES_FROM) === (draft.tripType === "to_school"),
+        )
       : [];
   const [manualTime, setManualTime] = useState(false);
   const timeIsSuggested =
@@ -307,16 +314,19 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
 
   function chooseTrip(trip: TripType) {
     if (trip === draft.tripType) return;
+    // Beim Wechsel des Wegs passt die gewählte Abfahrt nicht mehr.
+    const resetTime = draft.tripType !== null ? { scheduledTime: null } : {};
+    if (draft.tripType !== null) setManualTime(false);
     const saved = savedRoutes[trip];
     if (saved) {
       // Die für diesen Weg gespeicherte Strecke einsetzen.
       setIncidentTouched(false);
-      update({ tripType: trip, ...routeFields(saved) });
+      update({ tripType: trip, ...routeFields(saved), ...resetTime });
     } else if (draft.tripType !== null) {
       // Wechsel auf einen Weg ohne gespeicherte Strecke: Felder leeren,
       // damit nichts vom anderen Weg übernommen wird.
       setIncidentTouched(false);
-      update({ tripType: trip, ...routeFields(null) });
+      update({ tripType: trip, ...routeFields(null), ...resetTime });
     } else {
       update({ tripType: trip });
     }

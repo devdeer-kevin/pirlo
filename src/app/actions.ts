@@ -28,8 +28,8 @@ const departures = departuresJson as {
 };
 
 /**
- * Soll-Abfahrten am Vormittag für eine Haltestelle in einer Richtung, als
- * "HH:MM". Grundlage ist der Regelfahrplan Montag bis Freitag aus dem
+ * Soll-Abfahrten (05:00 bis 18:59 Uhr) für eine Haltestelle in einer
+ * Richtung, als "HH:MM". Grundlage ist der Regelfahrplan Montag bis Freitag aus dem
  * GTFS-Import. Die Daten bleiben auf dem Server, damit das Formular klein
  * bleibt. Unbekannte Kennungen ergeben eine leere Liste.
  */

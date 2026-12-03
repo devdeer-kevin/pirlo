@@ -32,7 +32,8 @@ const OUTPUT = path.join(DATA_DIR, "transit.json");
 const DEPARTURES_OUTPUT = path.join(DATA_DIR, "departures.json");
 
 /**
- * Soll-Abfahrten gibt es für den Weg zur Schule: 05:00 bis 10:59 Uhr.
+ * Soll-Abfahrten gibt es von 05:00 bis 18:59 Uhr, für den Weg zur Schule
+ * und den Heimweg. Das Formular teilt die Liste um 11:00 Uhr nach dem Weg.
  * Der Feed reicht nur rund einen Monat in die Zukunft, gemeldet wird aber
  * auch für zurückliegende Tage. Statt eines Fahrplans je Datum entsteht
  * deshalb ein Regelfahrplan für Montag bis Freitag: Eine Abfahrt zählt,
@@ -40,7 +41,7 @@ const DEPARTURES_OUTPUT = path.join(DATA_DIR, "departures.json");
  * und einzelne Sonderfahrten fallen dadurch heraus.
  */
 const DEPARTURE_FROM_MIN = 5 * 60;
-const DEPARTURE_TO_MIN = 11 * 60;
+const DEPARTURE_TO_MIN = 19 * 60;
 const MIN_WEEKDAY_SHARE = 0.5;
 
 /** Nachtlinien (N1 bis N9) fahren nicht zur Schulzeit. */

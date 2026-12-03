@@ -126,8 +126,9 @@ filtert auf die Magdeburger Verkehrsbetriebe und schreibt
   Fahrten einer Linie enden. Fahrten zum Betriebshof fallen dadurch meist
   heraus. Die Haltestellenfolge ist der häufigste Fahrtverlauf der Richtung.
 - Soll-Abfahrten sind ein Regelfahrplan für Montag bis Freitag, 05:00 bis
-  10:59 Uhr: Eine Abfahrt zählt, wenn sie an mindestens der Hälfte der
-  Werktage im Feed vorkommt. Das Formular bietet sie als Vorschläge an, die
+  18:59 Uhr: Eine Abfahrt zählt, wenn sie an mindestens der Hälfte der
+  Werktage im Feed vorkommt. Das Formular bietet sie als Vorschläge an (zur
+  Schule die Abfahrten vor 11:00 Uhr, für den Heimweg die ab 11:00 Uhr), die
   freie Eingabe der Uhrzeit bleibt.
 - Haltestellen werden über ihren Namen erkannt. Wird eine Haltestelle
   umbenannt, bekommt sie eine neue Kennung; ältere Meldungen behalten die

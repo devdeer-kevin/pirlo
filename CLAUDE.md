@@ -61,7 +61,7 @@ Es gibt keine Einstiegsfrage. Das Formular startet direkt mit dem ersten Feld.
 | 9 | Einstiegshaltestelle | gefiltert auf Linie und Richtung | ja | |
 | 10 | Zielhaltestelle | gefiltert auf Linie und Richtung, nach der Einstiegshaltestelle | ja | |
 | 11 | Haltestelle, an der das Problem auftrat | gefiltert auf Linie und Richtung | ja | vorbelegt mit Einstiegshaltestelle |
-| 12 | Planmäßige Abfahrt | Uhrzeit HH:MM | ja | Weg zur Schule: Vorschläge aus dem Fahrplan zum Antippen, freie Eingabe bleibt möglich. Heimweg: nur freie Eingabe |
+| 12 | Planmäßige Abfahrt | Uhrzeit HH:MM | ja | Vorschläge aus dem Fahrplan zum Auswählen, freie Eingabe bleibt möglich. Zur Schule die Abfahrten vor 11:00 Uhr, für den Heimweg die ab 11:00 Uhr |
 | 13 | Was ist passiert? | Fahrt fiel aus · Fahrzeug verspätet · Fahrt endete vorzeitig · Zu voll, Kind wurde nicht mitgenommen · Zu früh abgefahren · Anschluss verpasst · Ersatzverkehr fehlte · Sonstiges | ja | eine Auswahl |
 | 14 | Wie stark verspätet? | unter 5 Min · 5 bis 15 Min · 15 bis 30 Min · über 30 Min | nur wenn 13 = "Fahrzeug verspätet" | |
 | 15 | Wie viel später angekommen? | Pünktlich · bis 15 Min · 15 bis 30 Min · über 30 Min · Gar nicht angekommen | ja | neutral formuliert, keine Bedingung abhängig vom Weg |
@@ -152,7 +152,7 @@ Kein `created_at` in `reports`.
 - Quelle: Feed "ÖPNV Deutschland" von gtfs.de (`https://download.gtfs.de/germany/nv_free/latest.zip`), Datengrundlage DELFI e.V., Lizenz CC BY 4.0. Die Quellenangabe steht im Footer.
 - Ein Skript (`scripts/import-gtfs.mts`, Aufruf `npm run import-gtfs`) lädt den Feed, filtert auf die Agency der MVB und schreibt `src/data/transit.json`. Die Dateien werden ins Repo committet, die App liest zur Laufzeit nichts aus GTFS.
 - Phase 2 erzeugt nur Linien, Richtungen und Haltestellenfolgen je Richtung. Der Feed hat weder `direction_id` noch `trip_headsign`: Eine Richtung ist eine Endhaltestelle, an der mindestens 5 % der Fahrten einer Linie enden, beschriftet mit dem `stop_headsign`. Die Haltestellenfolge ist der häufigste Fahrtverlauf. Nachtlinien werden ausgelassen. Haltestellen mit mehreren Steigen (`parent_station`) sind zusammengefasst, ihre Kennung ist der Name als Slug.
-- Soll-Abfahrten (`src/data/departures.json`, nur auf dem Server): je Richtung und Haltestelle die Abfahrten von 05:00 bis 10:59 Uhr als Regelfahrplan Montag bis Freitag. Für den Heimweg gibt es deshalb noch keine Vorschläge (TODO: Zeitfenster im Import erweitern). Der Feed reicht nur rund einen Monat voraus, gemeldet wird aber auch für zurückliegende Tage. Deshalb gibt es keinen Fahrplan je Datum: Eine Abfahrt zählt, wenn sie laut `calendar.txt` und `calendar_dates.txt` an mindestens der Hälfte der Werktage im Feed vorkommt.
+- Soll-Abfahrten (`src/data/departures.json`, nur auf dem Server): je Richtung und Haltestelle die Abfahrten von 05:00 bis 18:59 Uhr als Regelfahrplan Montag bis Freitag. Das Formular teilt die Liste nach dem Weg: zur Schule die Abfahrten vor 11:00 Uhr, für den Heimweg die ab 11:00 Uhr (`HOME_DEPARTURES_FROM` in `src/components/report-form.tsx`). Beim Wechsel des Wegs wird die gewählte Abfahrt geleert. Der Feed reicht nur rund einen Monat voraus, gemeldet wird aber auch für zurückliegende Tage. Deshalb gibt es keinen Fahrplan je Datum: Eine Abfahrt zählt, wenn sie laut `calendar.txt` und `calendar_dates.txt` an mindestens der Hälfte der Werktage im Feed vorkommt.
 - Das Skript wird manuell zum Fahrplanwechsel ausgeführt. README beschreibt den Ablauf.
 
 ## Vorstandsbereich
@@ -197,9 +197,14 @@ Stand: Phasen 1 bis 4 und 6 sind umgesetzt und deployt. Offen ist Phase 5 (Go-li
 - Entscheidung: Für das Formular unerheblich. Der Hinweis zu § 71 bleibt, wie er ist, die TODO-Markierungen sind entfernt.
 - Begründung: Entscheidend ist, dass sich die Wege in der Auswertung trennen lassen. Das leisten der Filter "Weg" und die Spalte "Weg" in beiden CSV-Exporten, auch zusammen mit "Nur Beförderungspflicht".
 
+**Abfahrtsvorschläge für den Heimweg**
+- Datum: 03.12.2026
+- Entscheidung: Der Import liefert die Soll-Abfahrten von 05:00 bis 18:59 Uhr, das Formular zeigt sie auch für "Nach Hause bzw. zum Hort".
+- Begründung: Frei getippte Uhrzeiten zerlegen einen Vorfall in mehrere (13:40, 13:42, 13:45). Mit der Liste wählen alle dieselbe Fahrt.
+
 ### Backlog
 
-- Soll-Abfahrten für den Heimweg: Der Import liefert nur 05:00 bis 10:59 Uhr. Für "Nach Hause bzw. zum Hort" gibt es deshalb nur die freie Uhrzeit.
+- Derzeit leer.
 
 ## Offene Punkte
 
