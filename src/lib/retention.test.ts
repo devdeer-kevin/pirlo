@@ -6,10 +6,24 @@ import {
   retentionNotice,
 } from "./retention.ts";
 
-test("Stichtag am 31. Juli: das laufende Schuljahr bleibt noch", () => {
-  assert.deepEqual(reportRetention("2027-07-31"), {
-    deleteThrough: "2026-07-31",
+test("Vor dem ersten Löschlauf wird nichts gelöscht", () => {
+  // Der Stichtag liegt vor dem frühesten Meldetag 2026-01-01.
+  assert.deepEqual(reportRetention("2026-08-01"), {
+    deleteThrough: "2025-12-31",
     nextDeletion: "2027-08-01",
+    daysUntilNext: 365,
+  });
+  assert.deepEqual(reportRetention("2027-07-31"), {
+    deleteThrough: "2025-12-31",
+    nextDeletion: "2027-08-01",
+    daysUntilNext: 1,
+  });
+});
+
+test("Stichtag am 31. Juli: das laufende Schuljahr bleibt noch", () => {
+  assert.deepEqual(reportRetention("2028-07-31"), {
+    deleteThrough: "2027-07-31",
+    nextDeletion: "2028-08-01",
     daysUntilNext: 1,
   });
 });
@@ -32,14 +46,15 @@ test("Stichtag nach dem 1. August: nächste Löschung im Folgejahr", () => {
 });
 
 test("Stichtag über den Jahreswechsel bleibt gleich", () => {
-  const silvester = reportRetention("2026-12-31");
-  const neujahr = reportRetention("2027-01-01");
-  assert.equal(silvester.deleteThrough, "2026-07-31");
-  assert.equal(neujahr.deleteThrough, "2026-07-31");
-  assert.equal(silvester.nextDeletion, "2027-08-01");
-  assert.equal(neujahr.nextDeletion, "2027-08-01");
-  assert.equal(silvester.daysUntilNext, 213);
-  assert.equal(neujahr.daysUntilNext, 212);
+  const silvester = reportRetention("2027-12-31");
+  const neujahr = reportRetention("2028-01-01");
+  assert.equal(silvester.deleteThrough, "2027-07-31");
+  assert.equal(neujahr.deleteThrough, "2027-07-31");
+  assert.equal(silvester.nextDeletion, "2028-08-01");
+  assert.equal(neujahr.nextDeletion, "2028-08-01");
+  // 2028 ist ein Schaltjahr.
+  assert.equal(silvester.daysUntilNext, 214);
+  assert.equal(neujahr.daysUntilNext, 213);
 });
 
 test("Ungültiges Datum wird abgelehnt", () => {
@@ -84,22 +99,14 @@ test("Anzeige: Hervorhebung ab 30 Tagen", () => {
   );
 });
 
-test("Frühester Meldetag: am 1. August gilt die Schuljahresgrenze", () => {
-  // Heute minus 14 Tage wäre der 18. Juli, also im abgelaufenen Schuljahr.
+test("Frühester Meldetag: bis zum ersten Löschlauf der 1. Januar 2026", () => {
+  assert.equal(earliestReportDate("2026-01-01"), "2026-01-01");
+  assert.equal(earliestReportDate("2026-12-03"), "2026-01-01");
+  assert.equal(earliestReportDate("2027-07-31"), "2026-01-01");
+});
+
+test("Frühester Meldetag: danach der 1. August des Schuljahres", () => {
   assert.equal(earliestReportDate("2027-08-01"), "2027-08-01");
-});
-
-test("Frühester Meldetag: am 14. August gilt noch die Schuljahresgrenze", () => {
-  // Heute minus 14 Tage wäre der 31. Juli.
-  assert.equal(earliestReportDate("2027-08-14"), "2027-08-01");
-  assert.equal(earliestReportDate("2027-08-15"), "2027-08-01");
-  // Ab dem 16. August greift die 14-Tage-Grenze.
-  assert.equal(earliestReportDate("2027-08-16"), "2027-08-02");
-});
-
-test("Frühester Meldetag: sonst heute minus 14 Tage", () => {
-  assert.equal(earliestReportDate("2026-12-02"), "2026-11-18");
-  assert.equal(earliestReportDate("2027-01-05"), "2026-12-22");
-  // Am 31. Juli zählt noch das laufende Schuljahr.
-  assert.equal(earliestReportDate("2027-07-31"), "2027-07-17");
+  assert.equal(earliestReportDate("2028-07-31"), "2027-08-01");
+  assert.equal(earliestReportDate("2028-08-01"), "2028-08-01");
 });

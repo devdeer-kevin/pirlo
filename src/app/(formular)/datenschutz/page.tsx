@@ -102,9 +102,10 @@ export default function Datenschutz() {
           nach Linie, Haltestelle, Schule und Zeitraum.
         </p>
         <p>
-          Die Meldungen werden nach dem Ende des Schuljahres gelöscht, in dem
-          sie abgegeben wurden, jeweils am 1. August. Die daraus gebildeten
-          Auswertungen bleiben erhalten.
+          Die Meldungen werden nach dem Ende des Schuljahres gelöscht, auf
+          das sie sich beziehen, jeweils am 1. August. Meldungen für Tage vom
+          1. Januar 2026 bis zum 31. Juli 2027 werden gemeinsam am 1. August
+          2027 gelöscht. Die daraus gebildeten Auswertungen bleiben erhalten.
         </p>
       </Section>
 

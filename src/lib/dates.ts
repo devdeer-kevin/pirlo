@@ -87,8 +87,9 @@ export function lastSchoolDay(today: string): string {
 
 /**
  * Regeln für ein Meldedatum: echter Kalendertag, Mo bis Fr, nicht in der
- * Zukunft und nicht vor dem frühesten zulässigen Tag (heute minus 14 Tage
- * oder der 1. August des laufenden Schuljahres, je nachdem, was später ist).
+ * Zukunft und nicht vor dem frühesten zulässigen Tag (earliestReportDate:
+ * der 1. August des laufenden Schuljahres, bis Ende Juli 2027 der
+ * 1. Januar 2026).
  * Client und Server prüfen mit derselben Funktion.
  */
 export function isValidReportDate(iso: string, today: string): boolean {

@@ -61,7 +61,7 @@ Es gibt keine Einstiegsfrage. Das Formular startet direkt mit dem ersten Feld.
 | 9 | Einstiegshaltestelle | gefiltert auf Linie und Richtung | ja | |
 | 10 | Zielhaltestelle | gefiltert auf Linie und Richtung, nach der Einstiegshaltestelle | ja | |
 | 11 | Haltestelle, an der das Problem auftrat | gefiltert auf Linie und Richtung | ja | vorbelegt mit Einstiegshaltestelle |
-| 12 | Planmäßige Abfahrt | Uhrzeit HH:MM | ja | Vorschläge aus dem Fahrplan zum Auswählen, freie Eingabe bleibt möglich. Zur Schule die Abfahrten vor 11:00 Uhr, für den Heimweg die ab 11:00 Uhr |
+| 12 | Planmäßige Abfahrt | Uhrzeit HH:MM | ja | freie Eingabe zuerst, darunter die nächstgelegenen Abfahrten aus dem Fahrplan zum Antippen, auf Wunsch alle. Zur Schule die Abfahrten vor 11:00 Uhr, für den Heimweg die ab 11:00 Uhr |
 | 13 | Was ist passiert? | Fahrt fiel aus · Fahrzeug verspätet · Fahrt endete vorzeitig · Zu voll, Kind wurde nicht mitgenommen · Zu früh abgefahren · Anschluss verpasst · Ersatzverkehr fehlte · Sonstiges | ja | eine Auswahl |
 | 14 | Wie stark verspätet? | unter 5 Min · 5 bis 15 Min · 15 bis 30 Min · über 30 Min | nur wenn 13 = "Fahrzeug verspätet" | |
 | 15 | Wie viel später angekommen? | Pünktlich · bis 15 Min · 15 bis 30 Min · über 30 Min · Gar nicht angekommen | ja | neutral formuliert, keine Bedingung abhängig vom Weg |
@@ -76,8 +76,8 @@ Bei einem Umstieg gilt: eine Meldung pro betroffener Fahrt. "Anschluss verpasst"
 - Berechnung immer in der Zeitzone `Europe/Berlin`, nie in UTC. Gilt für Client und Server.
 - "Letzter Schultag" ist der letzte Werktag Mo bis Fr vor heute. Die Beschriftung ist dynamisch, montags also "Freitag".
 - "Anderer Tag" öffnet einen Datumswähler: nur Mo bis Fr, nicht in der Zukunft. Der native Wähler kann Wochenenden nicht sperren, sie werden mit einem Hinweis abgelehnt.
-- Frühester zulässiger Tag ist der spätere von beiden: heute minus 14 Tage oder der 1. August des laufenden Schuljahres (`earliestReportDate` in `src/lib/retention.ts`, die Schuljahresgrenze ist der Tag nach dem Stichtag des Löschlaufs). So nimmt das Formular nie einen Tag an, den der Löschlauf gleich wieder entfernt. Liegt der letzte Werktag vor dieser Grenze (Anfang August), entfällt der Button "Letzter Schultag".
-- Verlauf der Grenze: Im ersten Entwurf 14 Tage, am 30.11.2026 auf Wunsch ganz entfernt, am 02.12.2026 mit der Löschfrist wieder eingeführt.
+- Frühester zulässiger Tag ist der Tag nach dem Stichtag des Löschlaufs, also der 1. August des laufenden Schuljahres, und nie vor dem 1. Januar 2026 (`earliestReportDate` und `FIRST_REPORT_DATE` in `src/lib/retention.ts`). Bis zum ersten Löschlauf am 1. August 2027 ist das der 1. Januar 2026. So nimmt das Formular nie einen Tag an, den der Löschlauf gleich wieder entfernt. Liegt der letzte Werktag vor dieser Grenze (Anfang August), entfällt der Button "Letzter Schultag".
+- Verlauf der Grenze: Im ersten Entwurf 14 Tage, am 30.11.2026 auf Wunsch ganz entfernt, am 02.12.2026 mit der Löschfrist wieder eingeführt, am 03.12.2026 durch den Start am 01.01.2026 ersetzt (keine Tagesgrenze mehr).
 - Ferien und Feiertage werden in der ersten Version nicht berücksichtigt.
 - Der Server prüft dieselben Regeln noch einmal.
 
@@ -100,7 +100,7 @@ Bestätigungsseite mit Dank und einem Button "Weitere Meldung" (z. B. für den A
 - Rate-Limit über einen gesalzenen SHA-256-Hash der IP. Der Salt wechselt täglich (abgeleitet aus einem Secret in den Env-Variablen und dem Datum). Die Hashes liegen in einer eigenen Tabelle ohne Bezug zu Meldungen. Der tägliche Cron löscht Zeilen, die älter als 24 Stunden sind; ein Prüfwert ist damit spätestens am übernächsten Tag gelöscht. So steht es auch in der Datenschutzerklärung. Eine Angabe in Stunden wäre nicht gedeckt, weil Vercel den Cron im Hobby-Plan nicht minutengenau startet.
 - Rechtsgrundlage für alle Verarbeitungen mit Personenbezug ist Art. 6 Abs. 1 lit. f DSGVO. Die Pflicht-Checkbox am Ende des Formulars ist eine Kenntnisnahme, keine Einwilligung.
 - Weitergabe: Einzelne Meldungen werden nicht weitergegeben. An MVB und Stadt gehen nur Auswertungen. Der CSV-Export "alle Meldungen" ist nur für den internen Gebrauch und nur angemeldet im Vorstandsbereich erreichbar.
-- Löschfrist für Meldungen: Ein Schuljahr endet am 31. Juli. Ab dem 1. August löscht derselbe tägliche Cron (`/api/cron/cleanup`, kein zweiter Cron-Eintrag) alle Meldungen mit `report_date` bis zum 31. Juli desselben Jahres, berechnet in `Europe/Berlin`. Der Stichtag kommt aus `reportRetention` in `src/lib/retention.ts`. Auswertungen bleiben erhalten.
+- Löschfrist für Meldungen: Ein Schuljahr endet am 31. Juli. Ab dem 1. August löscht derselbe tägliche Cron (`/api/cron/cleanup`, kein zweiter Cron-Eintrag) alle Meldungen mit `report_date` bis zum 31. Juli desselben Jahres, berechnet in `Europe/Berlin`. Der Stichtag kommt aus `reportRetention` in `src/lib/retention.ts`. Ausnahme zum Start: Der erste Zeitraum reicht vom 01.01.2026 bis zum 31.07.2027 und wird erstmals am 1. August 2027 gelöscht (`FIRST_DELETION`), vorher löscht der Cron keine Meldung. Auswertungen bleiben erhalten.
 - Das öffentliche Formular setzt keine Cookies. Nur der Vorstandsbereich nutzt ein technisch notwendiges Session-Cookie.
 - Keine Vercel Web Analytics, kein Speed Insights.
 - Die Datenschutzerklärung (`src/app/(formular)/datenschutz/page.tsx`) nennt: Verantwortlicher (StER), Zweck, erhobene Felder, Vercel (Hosting, Laufzeitprotokolle höchstens einen Tag, Region Frankfurt; im Hobby-Plan gibt es keinen Vertrag über die Auftragsverarbeitung, der Text nennt deshalb keinen), Neon (Dienst der Databricks, Inc. (USA), Datenbank in Frankfurt, Vertrag über die Auftragsverarbeitung mit Databricks), localStorage bei "Strecke merken", Rate-Limit-Hash, Löschfristen, Betroffenenrechte mit Hinweis auf Art. 11 DSGVO. Ändert sich der Code an einer dieser Stellen, muss der Text nachgezogen werden.
@@ -152,7 +152,7 @@ Kein `created_at` in `reports`.
 - Quelle: Feed "ÖPNV Deutschland" von gtfs.de (`https://download.gtfs.de/germany/nv_free/latest.zip`), Datengrundlage DELFI e.V., Lizenz CC BY 4.0. Die Quellenangabe steht im Footer.
 - Ein Skript (`scripts/import-gtfs.mts`, Aufruf `npm run import-gtfs`) lädt den Feed, filtert auf die Agency der MVB und schreibt `src/data/transit.json`. Die Dateien werden ins Repo committet, die App liest zur Laufzeit nichts aus GTFS.
 - Phase 2 erzeugt nur Linien, Richtungen und Haltestellenfolgen je Richtung. Der Feed hat weder `direction_id` noch `trip_headsign`: Eine Richtung ist eine Endhaltestelle, an der mindestens 5 % der Fahrten einer Linie enden, beschriftet mit dem `stop_headsign`. Die Haltestellenfolge ist der häufigste Fahrtverlauf. Nachtlinien werden ausgelassen. Haltestellen mit mehreren Steigen (`parent_station`) sind zusammengefasst, ihre Kennung ist der Name als Slug.
-- Soll-Abfahrten (`src/data/departures.json`, nur auf dem Server): je Richtung und Haltestelle die Abfahrten von 05:00 bis 18:59 Uhr als Regelfahrplan Montag bis Freitag. Das Formular teilt die Liste nach dem Weg: zur Schule die Abfahrten vor 11:00 Uhr, für den Heimweg die ab 11:00 Uhr (`HOME_DEPARTURES_FROM` in `src/components/report-form.tsx`). Beim Wechsel des Wegs wird die gewählte Abfahrt geleert. Der Feed reicht nur rund einen Monat voraus, gemeldet wird aber auch für zurückliegende Tage. Deshalb gibt es keinen Fahrplan je Datum: Eine Abfahrt zählt, wenn sie laut `calendar.txt` und `calendar_dates.txt` an mindestens der Hälfte der Werktage im Feed vorkommt.
+- Soll-Abfahrten (`src/data/departures.json`, nur auf dem Server): je Richtung und Haltestelle die Abfahrten von 05:00 bis 18:59 Uhr als Regelfahrplan Montag bis Freitag. Die Uhrzeit wird frei eingegeben, die Abfahrten sind eine Hilfe: Zur eingegebenen Zeit zeigt das Formular die nächstgelegenen zum Antippen, auf Wunsch alle. Das Formular teilt die Liste nach dem Weg: zur Schule die Abfahrten vor 11:00 Uhr, für den Heimweg die ab 11:00 Uhr (`HOME_DEPARTURES_FROM` in `src/components/report-form.tsx`). Beim Wechsel des Wegs wird die gewählte Abfahrt geleert. Der Feed reicht nur rund einen Monat voraus, gemeldet wird aber auch für zurückliegende Tage. Deshalb gibt es keinen Fahrplan je Datum: Eine Abfahrt zählt, wenn sie laut `calendar.txt` und `calendar_dates.txt` an mindestens der Hälfte der Werktage im Feed vorkommt.
 - Das Skript wird manuell zum Fahrplanwechsel ausgeführt. README beschreibt den Ablauf.
 
 ## Vorstandsbereich
@@ -201,6 +201,15 @@ Stand: Phasen 1 bis 4 und 6 sind umgesetzt und deployt. Offen ist Phase 5 (Go-li
 - Datum: 03.12.2026
 - Entscheidung: Der Import liefert die Soll-Abfahrten von 05:00 bis 18:59 Uhr, das Formular zeigt sie auch für "Nach Hause bzw. zum Hort".
 - Begründung: Frei getippte Uhrzeiten zerlegen einen Vorfall in mehrere (13:40, 13:42, 13:45). Mit der Liste wählen alle dieselbe Fahrt.
+
+**Start am 01.01.2026 und erste Löschung 2027**
+- Datum: 03.12.2026
+- Entscheidung: Gemeldet werden kann für jeden Werktag ab dem 01.01.2026, die 14-Tage-Grenze entfällt. Der erste Zeitraum (01.01.2026 bis 31.07.2027) wird gemeinsam am 1. August 2027 gelöscht, danach gilt wieder die jährliche Löschung. Die Datenschutzerklärung nennt das.
+- Begründung: Der reguläre Löschlauf hätte Meldungen bis zum 31.07.2026 sofort wieder gelöscht.
+
+**Uhrzeit frei eingeben, Fahrplan als Hilfe**
+- Datum: 03.12.2026
+- Entscheidung: Das Uhrzeitfeld steht immer zuerst. Darunter erscheinen die Abfahrten laut Fahrplan um die eingegebene Zeit zum Antippen, auf Wunsch alle. Vorher war die Abfahrtsliste das Hauptfeld und die freie Eingabe hinter einem Link.
 
 ### Backlog
 

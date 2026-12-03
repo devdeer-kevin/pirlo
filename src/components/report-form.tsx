@@ -80,6 +80,27 @@ const FIELD_ERRORS: Record<ReportField, string> = {
 /** Ab dieser Uhrzeit gehören die Abfahrtsvorschläge zum Heimweg. */
 const HOME_DEPARTURES_FROM = "11:00";
 
+/** So viele Abfahrten erscheinen zur eingegebenen Uhrzeit als Vorschlag. */
+const NEARBY_DEPARTURES = 4;
+
+/**
+ * Die Abfahrten um eine eingegebene Uhrzeit: je zwei davor und danach, eine
+ * passende Abfahrt eingeschlossen. Ohne Uhrzeit keine.
+ */
+function nearbyDepartures(times: string[], time: string | null): string[] {
+  if (!time) return [];
+  // "HH:MM" lässt sich lexikografisch vergleichen.
+  const next = times.findIndex((t) => t >= time);
+  const index = next === -1 ? times.length : next;
+  const start = Math.max(
+    0,
+    Math.min(index - NEARBY_DEPARTURES / 2, times.length - NEARBY_DEPARTURES),
+  );
+  // Trifft die Uhrzeit eine Abfahrt genau, steht sie in der Mitte.
+  const exact = times[index] === time ? 1 : 0;
+  return times.slice(start, start + NEARBY_DEPARTURES + exact);
+}
+
 const FIELD_ORDER = Object.keys(FIELD_ERRORS) as ReportField[];
 
 /** Meldungen des Servers, wenn das Speichern nicht geklappt hat. */
@@ -225,8 +246,8 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
 
   const todayIsSchoolDay = isWeekday(today);
   const lastDay = lastSchoolDay(today);
-  // Frühester zulässiger Tag: heute minus 14 Tage oder der 1. August des
-  // laufenden Schuljahres, je nachdem, was später ist.
+  // Frühester zulässiger Tag: der 1. August des laufenden Schuljahres, bis
+  // zum ersten Löschlauf im August 2027 der 1. Januar 2026.
   const earliestDay = earliestReportDate(today);
   // Anfang August liegt der letzte Werktag noch im abgelaufenen Schuljahr.
   const lastDayAllowed = lastDay >= earliestDay;
@@ -284,16 +305,13 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
             (time < HOME_DEPARTURES_FROM) === (draft.tripType === "to_school"),
         )
       : [];
-  const [manualTime, setManualTime] = useState(false);
-  const timeIsSuggested =
-    draft.scheduledTime !== null && departureTimes.includes(draft.scheduledTime);
-  // Gibt es Vorschläge, wird die Abfahrt aus der Liste gewählt. Steht schon
-  // eine Uhrzeit im Formular, die nicht in der Liste ist, bleibt das freie
-  // Feld sichtbar, damit keine Angabe unbemerkt mitgeschickt wird.
-  const showDepartureSelect =
-    departureTimes.length > 0 &&
-    !manualTime &&
-    (draft.scheduledTime === null || timeIsSuggested);
+  const [showAllDepartures, setShowAllDepartures] = useState(false);
+  // Die Uhrzeit wird frei eingegeben. Die Abfahrten aus dem Fahrplan sind
+  // eine Hilfe: Zur eingegebenen Zeit erscheinen die nächstgelegenen zum
+  // Antippen, auf Wunsch alle. So wählen möglichst alle dieselbe Fahrt.
+  const departureChips = showAllDepartures
+    ? departureTimes
+    : nearbyDepartures(departureTimes, draft.scheduledTime);
 
   function update(patch: Partial<ReportDraft>) {
     setDraft((d) => ({ ...d, ...patch }));
@@ -316,7 +334,7 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
     if (trip === draft.tripType) return;
     // Beim Wechsel des Wegs passt die gewählte Abfahrt nicht mehr.
     const resetTime = draft.tripType !== null ? { scheduledTime: null } : {};
-    if (draft.tripType !== null) setManualTime(false);
+    if (draft.tripType !== null) setShowAllDepartures(false);
     const saved = savedRoutes[trip];
     if (saved) {
       // Die für diesen Weg gespeicherte Strecke einsetzen.
@@ -717,68 +735,77 @@ function Form({ onSubmitted }: { onSubmitted: () => void }) {
       />
 
       {/* 11 Planmäßige Abfahrt */}
-      {showDepartureSelect ? (
-        <div>
-          <SearchableSelect
-            name="scheduledTime"
-            label="Planmäßige Abfahrt"
-            hint="Abfahrt laut Fahrplan (Montag bis Freitag) an der Haltestelle, an der das Problem auftrat."
-            placeholder="Abfahrt auswählen"
-            options={departureTimes.map((time) => ({
-              value: time,
-              label: `${time} Uhr`,
-            }))}
-            value={draft.scheduledTime}
-            onChange={(time) => update({ scheduledTime: time })}
-            error={errors.scheduledTime}
-          />
-          <button
-            type="button"
-            onClick={() => setManualTime(true)}
-            className="text-link mt-3 text-sm"
-          >
-            Andere Uhrzeit eingeben
-          </button>
-        </div>
-      ) : (
-        <div id="field-scheduledTime" className="scroll-mt-4">
-          <label htmlFor="scheduledTime" className="field-label">
-            Planmäßige Abfahrt
-          </label>
-          <p id="scheduledTime-hint" className="field-hint">
-            Uhrzeit laut Fahrplan an der Haltestelle, an der das Problem
-            auftrat.
+      <div id="field-scheduledTime" className="scroll-mt-4">
+        <label htmlFor="scheduledTime" className="field-label">
+          Planmäßige Abfahrt
+        </label>
+        <p id="scheduledTime-hint" className="field-hint">
+          Uhrzeit laut Fahrplan an der Haltestelle, an der das Problem
+          auftrat.
+        </p>
+        <PickerInput
+          id="scheduledTime"
+          type="time"
+          placeholder="Uhrzeit eingeben"
+          value={draft.scheduledTime ?? ""}
+          onChange={(e) => update({ scheduledTime: e.target.value || null })}
+          aria-describedby={`scheduledTime-hint${errors.scheduledTime ? " scheduledTime-error" : ""}`}
+          aria-invalid={errors.scheduledTime ? true : undefined}
+          className="mt-3 w-48"
+        />
+        {errors.scheduledTime && (
+          <p id="scheduledTime-error" className="field-error">
+            {errors.scheduledTime}
           </p>
-          <PickerInput
-            id="scheduledTime"
-            type="time"
-            placeholder="Uhrzeit auswählen"
-            value={draft.scheduledTime ?? ""}
-            onChange={(e) => update({ scheduledTime: e.target.value || null })}
-            aria-describedby={`scheduledTime-hint${errors.scheduledTime ? " scheduledTime-error" : ""}`}
-            aria-invalid={errors.scheduledTime ? true : undefined}
-            className="mt-3 w-48"
-          />
-          {departureTimes.length > 0 && (
+        )}
+        {departureTimes.length > 0 && (
+          <div className="mt-4">
+            {departureChips.length > 0 && (
+              <>
+                <p id="departures-hint" className="field-hint">
+                  {showAllDepartures
+                    ? "Abfahrten laut Fahrplan (Montag bis Freitag). Zum Übernehmen antippen."
+                    : "Abfahrten laut Fahrplan um diese Zeit. Zum Übernehmen antippen."}
+                </p>
+                <div
+                  role="group"
+                  aria-labelledby="departures-hint"
+                  className="mt-2 flex flex-wrap gap-2"
+                >
+                  {departureChips.map((time) => {
+                    const chosen = time === draft.scheduledTime;
+                    return (
+                      <button
+                        key={time}
+                        type="button"
+                        aria-pressed={chosen}
+                        onClick={() => update({ scheduledTime: time })}
+                        className={`inline-flex min-h-11 items-center justify-center rounded-full border-[1.5px] px-4 py-2 tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-night ${
+                          chosen
+                            ? "border-night bg-night text-white"
+                            : "border-line bg-white text-night hover:border-night hover:bg-lavender/60"
+                        }`}
+                      >
+                        {time}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
             <button
               type="button"
-              onClick={() => {
-                setManualTime(false);
-                // Eine frei eingegebene Zeit würde sonst unsichtbar bleiben.
-                if (!timeIsSuggested) update({ scheduledTime: null });
-              }}
+              onClick={() => setShowAllDepartures((v) => !v)}
+              aria-expanded={showAllDepartures}
               className="text-link mt-3 text-sm"
             >
-              Abfahrt aus dem Fahrplan wählen
+              {showAllDepartures
+                ? "Weniger Abfahrten anzeigen"
+                : "Alle Abfahrten laut Fahrplan anzeigen"}
             </button>
-          )}
-          {errors.scheduledTime && (
-            <p id="scheduledTime-error" className="field-error">
-              {errors.scheduledTime}
-            </p>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
 
       {/* 12 Problemart, 13 Verspätung des Fahrzeugs */}
       <div>

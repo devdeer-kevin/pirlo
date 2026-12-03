@@ -12,7 +12,9 @@ import { reportRetention } from "@/lib/retention";
  * 2. Löscht Meldungen aus abgelaufenen Schuljahren: ab dem 1. August alles
  *    mit einem Datum bis zum 31. Juli desselben Jahres (Europe/Berlin).
  *    An den übrigen Tagen trifft das nur noch Meldungen, die nachträglich
- *    für ein abgelaufenes Schuljahr abgegeben wurden.
+ *    für ein abgelaufenes Schuljahr abgegeben wurden. Der erste Zeitraum
+ *    (1. Januar 2026 bis 31. Juli 2027) wird erst am 1. August 2027
+ *    gelöscht, vorher löscht der Cron keine Meldung.
  */
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
