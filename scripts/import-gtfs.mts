@@ -62,6 +62,24 @@ const MIN_DIRECTION_SHARE = 0.05;
  */
 const MIN_PATTERN_SHARE = 0.05;
 const MAX_EXTRA_STOPS = 3;
+/**
+ * Schulfahrten: Äste, die nur zu Schulbeginn und Schulschluss bedient werden
+ * und deshalb unter MIN_DIRECTION_SHARE bleiben. Eine allgemeine Regel gibt
+ * es dafür nicht, weil sie auch die Ein- und Ausrückfahrten der
+ * Straßenbahnen zu den Betriebshöfen aufnehmen würde. Für jeden Eintrag gilt:
+ * - Die Fahrten zur Endhaltestelle `terminal` bilden immer eine Richtung.
+ * - Fahrten, die dort beginnen, ergänzen die Haltestellenfolge ihrer
+ *   Richtung um den Ast, auch wenn er mehr als MAX_EXTRA_STOPS Haltestellen
+ *   hat. Der Ast steht am Anfang der Folge.
+ * Fehlt ein Eintrag im Feed, warnt das Skript (Fahrplanwechsel prüfen).
+ */
+const SCHOOL_BRANCHES: { line: string; terminal: string; note: string }[] = [
+  {
+    line: "bus-66",
+    terminal: "reform-werner-seelenbinder-str",
+    note: "Mo bis Fr zu Schulbeginn und Schulschluss statt zum Bördepark",
+  },
+];
 
 type Row = Record<string, string>;
 
@@ -172,6 +190,24 @@ function isCompatible(base: string[], variant: string[]): boolean {
     else last = index;
   }
   return extras > 0 && extras <= MAX_EXTRA_STOPS && base.includes(variant[0]);
+}
+
+/**
+ * Ein Verlauf, der an einer Schulfahrt-Endhaltestelle beginnt: erst
+ * Haltestellen, die die Grundfolge nicht kennt (der Ast), danach nur noch
+ * Haltestellen der Grundfolge in derselben Reihenfolge.
+ */
+function isBranchStart(base: string[], variant: string[], terminal: string): boolean {
+  if (variant[0] !== terminal || base.includes(terminal)) return false;
+  const join = variant.findIndex((stop) => base.includes(stop));
+  if (join === -1) return false;
+  let last = -1;
+  for (const stop of variant.slice(join)) {
+    const index = base.indexOf(stop);
+    if (index <= last) return false;
+    last = index;
+  }
+  return true;
 }
 
 function mergePattern(base: string[], variant: string[]): string[] {
@@ -381,8 +417,14 @@ async function main() {
       )
       .map((line) => {
         const total = tripsPerLine.get(line.id)!;
+        const branches = SCHOOL_BRANCHES.filter((b) => b.line === line.id).map(
+          (b) => b.terminal,
+        );
         const directions = [...stats.get(line.id)!]
-          .filter(([, dir]) => dir.trips / total >= MIN_DIRECTION_SHARE)
+          .filter(
+            ([terminal, dir]) =>
+              dir.trips / total >= MIN_DIRECTION_SHARE || branches.includes(terminal),
+          )
           .sort((a, b) => b[1].trips - a[1].trips || a[0].localeCompare(b[0]))
           .map(([terminal, dir]) => {
             const patterns = [...dir.patterns.values()].sort(
@@ -397,11 +439,27 @@ async function main() {
                 stopIds = mergePattern(stopIds, variant.stops);
               }
             }
+            // Rückfahrten vom Schulfahrt-Ast, unabhängig von ihrem Anteil
+            for (const variant of patterns) {
+              if (branches.some((b) => isBranchStart(stopIds, variant.stops, b))) {
+                stopIds = mergePattern(stopIds, variant.stops);
+              }
+            }
             const headsign = byCount(dir.headsigns)[0]?.[0] ?? stopNames[terminal];
             return { id: `${line.id}:${terminal}`, headsign, stopIds };
           });
         return { ...line, directions };
       });
+
+    for (const branch of SCHOOL_BRANCHES) {
+      const line = lines.find((l) => l.id === branch.line);
+      if (!line?.directions.some((d) => d.id === `${branch.line}:${branch.terminal}`)) {
+        console.warn(
+          `Warnung: Schulfahrt ${branch.line} nach ${branch.terminal} fehlt im Feed ` +
+            `(${branch.note}). SCHOOL_BRANCHES prüfen.`,
+        );
+      }
+    }
 
     // Nur Haltestellen ausgeben, die in einer Richtung vorkommen.
     const usedStops = new Set(lines.flatMap((l) => l.directions.flatMap((d) => d.stopIds)));

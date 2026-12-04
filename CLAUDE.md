@@ -153,6 +153,7 @@ Kein `created_at` in `reports`.
 - Quelle: Feed "ÖPNV Deutschland" von gtfs.de (`https://download.gtfs.de/germany/nv_free/latest.zip`), Datengrundlage DELFI e.V., Lizenz CC BY 4.0. Die Quellenangabe steht im Footer.
 - Ein Skript (`scripts/import-gtfs.mts`, Aufruf `npm run import-gtfs`) lädt den Feed, filtert auf die Agency der MVB und schreibt `src/data/transit.json`. Die Dateien werden ins Repo committet, die App liest zur Laufzeit nichts aus GTFS.
 - Phase 2 erzeugt nur Linien, Richtungen und Haltestellenfolgen je Richtung. Der Feed hat weder `direction_id` noch `trip_headsign`: Eine Richtung ist eine Endhaltestelle, an der mindestens 5 % der Fahrten einer Linie enden, beschriftet mit dem `stop_headsign`. Die Haltestellenfolge ist der häufigste Fahrtverlauf. Nachtlinien werden ausgelassen. Haltestellen mit mehreren Steigen (`parent_station`) sind zusammengefasst, ihre Kennung ist der Name als Slug.
+- Ausnahme Schulfahrten (`SCHOOL_BRANCHES` in `scripts/import-gtfs.mts`): Äste, die nur zu Schulbeginn und Schulschluss bedient werden, bleiben unter 5 %. Sie stehen ausdrücklich in der Liste, werden immer eine Richtung, und Fahrten, die dort beginnen, ergänzen die Haltestellenfolge ihrer Richtung (Ast am Anfang). Eine allgemeine Regel gibt es nicht, weil sie auch die Ein- und Ausrückfahrten der Straßenbahnen zu den Betriebshöfen aufnehmen würde. Fehlt ein Eintrag im Feed, warnt das Skript.
 - Soll-Abfahrten (`src/data/departures.json`, nur auf dem Server): je Richtung und Haltestelle die Abfahrten von 05:00 bis 18:59 Uhr als Regelfahrplan Montag bis Freitag. Die Uhrzeit wird frei eingegeben, die Abfahrten sind eine Hilfe: Zur eingegebenen Zeit zeigt das Formular die nächstgelegenen zum Antippen, auf Wunsch alle. Das Formular teilt die Liste nach dem Weg: zur Schule die Abfahrten vor 11:00 Uhr, für den Heimweg die ab 11:00 Uhr (`HOME_DEPARTURES_FROM` in `src/components/report-form.tsx`). Beim Wechsel des Wegs wird die gewählte Abfahrt geleert. Der Feed reicht nur rund einen Monat voraus, gemeldet wird aber auch für zurückliegende Tage. Deshalb gibt es keinen Fahrplan je Datum: Eine Abfahrt zählt, wenn sie laut `calendar.txt` und `calendar_dates.txt` an mindestens der Hälfte der Werktage im Feed vorkommt.
 - Das Skript wird manuell zum Fahrplanwechsel ausgeführt. README beschreibt den Ablauf.
 
@@ -217,6 +218,13 @@ Stand: Phasen 1 bis 4 und 6 sind umgesetzt und deployt. Offen ist Phase 5 (Go-li
 - Entscheidung: Die öffentlichen Seiten nutzen Vercel Web Analytics. Vorher galt "keine Analytics".
 - Umsetzung: `@vercel/analytics`, nur im Layout `(formular)`, URLs ohne Suchparameter und Anker, keine Custom Events. Datenschutzerklärung Abschnitt 9 nennt die übermittelten Angaben und Art. 6 Abs. 1 lit. f DSGVO.
 - Offen: Text vom Vorstand freigeben lassen; im Hobby-Plan gibt es auch dafür keinen Vertrag über die Auftragsverarbeitung mit Vercel.
+
+**Schulfahrten der Linie 66 zur Reform**
+- Datum: 04.12.2026
+- Herkunft: Testfeedback. Bus 66 fährt stündlich zum Bördepark, nur zu Schulbeginn und Schulschluss zur Reform, W.-Seelenbinder-Str. Im Formular gab es nur die Richtung Bördepark West.
+- Ursache: Die Schulfahrten (Mo bis Fr 06:55, 12:55, 14:55 ab Westerhüsen, zurück 07:22, 13:22, 15:22) sind rund 3 % der Fahrten und lagen unter der 5-%-Schwelle für Richtungen.
+- Entscheidung: Ausdrückliche Liste `SCHOOL_BRANCHES` im Import statt einer allgemeinen Regel. Linie 66 hat jetzt die Richtung "Reform, W.-Seelenbinder-Str.", die Richtung Westerhüsen beginnt mit dem Ast ab Reform. Andere Linien sind unverändert.
+- Bekannte Unschärfe: In der Richtung Westerhüsen lässt sich ab Reform auch Bördepark als Ziel wählen, weil eine Richtung eine einfache Haltestellenfolge ist.
 
 ### Backlog
 

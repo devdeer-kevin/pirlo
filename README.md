@@ -125,6 +125,11 @@ filtert auf die Magdeburger Verkehrsbetriebe und schreibt
 - Eine Richtung entsteht für jede Endhaltestelle, an der mindestens 5 % der
   Fahrten einer Linie enden. Fahrten zum Betriebshof fallen dadurch meist
   heraus. Die Haltestellenfolge ist der häufigste Fahrtverlauf der Richtung.
+- Ausnahme Schulfahrten: Äste, die nur zu Schulbeginn und Schulschluss
+  bedient werden, stehen in `SCHOOL_BRANCHES` im Skript (derzeit Bus 66 zur
+  Reform, W.-Seelenbinder-Str.). Sie werden immer eine Richtung, und die
+  Rückfahrten vom Ast ergänzen die Gegenrichtung. Fehlt ein Eintrag im
+  neuen Feed, warnt das Skript. Nach dem Fahrplanwechsel die Liste prüfen.
 - Soll-Abfahrten sind ein Regelfahrplan für Montag bis Freitag, 05:00 bis
   18:59 Uhr: Eine Abfahrt zählt, wenn sie an mindestens der Hälfte der
   Werktage im Feed vorkommt. Das Formular bietet sie als Vorschläge an (zur

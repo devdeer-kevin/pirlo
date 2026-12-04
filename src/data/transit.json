@@ -1713,6 +1713,11 @@
      "id": "bus-66:westerhuesen-betriebshof",
      "headsign": "Westerhüsen (Betriebshof)",
      "stopIds": [
+      "reform-werner-seelenbinder-str",
+      "galileostr",
+      "neptunweg",
+      "am-hopfengarten",
+      "flugplatz-technisches-hilfswerk-lindenhof",
       "boerdepark-west",
       "boerdepark-ost",
       "beyendorf-engel-bzw-zum-engel",
@@ -1745,6 +1750,27 @@
       "beyendorf-engel-bzw-zum-engel",
       "boerdepark-ost",
       "boerdepark-west"
+     ]
+    },
+    {
+     "id": "bus-66:reform-werner-seelenbinder-str",
+     "headsign": "Reform, W.-Seelenbinder-Str.",
+     "stopIds": [
+      "westerhuesen-betriebshof",
+      "schleswiger-str",
+      "sohlener-str",
+      "am-wellenberge",
+      "langenweddinger-str",
+      "sohlen-beyendorf-am-kirschberg",
+      "sohlen-beyendorf-unter-der-wiesche",
+      "beyendorf-kreisstr",
+      "beyendorf-obere-siedlung",
+      "beyendorf-anker",
+      "beyendorf-engel-bzw-zum-engel",
+      "flugplatz-technisches-hilfswerk-lindenhof",
+      "am-hopfengarten",
+      "neptunweg",
+      "reform-werner-seelenbinder-str"
      ]
     }
    ]
