@@ -14,7 +14,7 @@ SEO: Titel, Beschreibung, Open Graph und Canonical stehen in `src/app/layout.tsx
 
 - Alles wird selbst gebaut. Keine WordPress-Plugins, keine Formular-SaaS, keine Drittanbieter-Widgets.
 - Datensparsamkeit vor Komfort: Es wird nichts erhoben, was für die Auswertung nicht gebraucht wird. Kein Freitext, keine E-Mail, keine Namen, keine Adressen.
-- Keine Cookies im öffentlichen Formular, kein Tracking, keine Analytics, keine Google-Dienste, kein CAPTCHA, keine externen Fonts oder CDNs.
+- Keine Cookies im öffentlichen Formular, kein Tracking, keine Google-Dienste, kein CAPTCHA, keine externen Fonts oder CDNs. Einzige Ausnahme bei der Reichweitenmessung: Vercel Web Analytics (cookielos, siehe Datenschutz).
 - Mobile first. Die meisten Meldungen kommen morgens vom Handy.
 - Ansprache in der UI immer mit "Sie". Der Absender ist "der Stadtelternrat Magdeburg", nicht "wir".
 - Das Formular richtet sich an Eltern. Betroffen ist immer "Ihr Kind", nie "Sie oder Ihr Kind" (entschieden am 02.12.2026).
@@ -102,8 +102,9 @@ Bestätigungsseite mit Dank und einem Button "Weitere Meldung" (z. B. für den A
 - Weitergabe: Einzelne Meldungen werden nicht weitergegeben. An MVB und Stadt gehen nur Auswertungen. Der CSV-Export "alle Meldungen" ist nur für den internen Gebrauch und nur angemeldet im Vorstandsbereich erreichbar.
 - Löschfrist für Meldungen: Ein Schuljahr endet am 31. Juli. Ab dem 1. August löscht derselbe tägliche Cron (`/api/cron/cleanup`, kein zweiter Cron-Eintrag) alle Meldungen mit `report_date` bis zum 31. Juli desselben Jahres, berechnet in `Europe/Berlin`. Der Stichtag kommt aus `reportRetention` in `src/lib/retention.ts`. Ausnahme zum Start: Der erste Zeitraum reicht vom 01.01.2026 bis zum 31.07.2027 und wird erstmals am 1. August 2027 gelöscht (`FIRST_DELETION`), vorher löscht der Cron keine Meldung. Auswertungen bleiben erhalten.
 - Das öffentliche Formular setzt keine Cookies. Nur der Vorstandsbereich nutzt ein technisch notwendiges Session-Cookie.
-- Keine Vercel Web Analytics, kein Speed Insights.
-- Die Datenschutzerklärung (`src/app/(formular)/datenschutz/page.tsx`) nennt: Verantwortlicher (StER), Zweck, erhobene Felder, Vercel (Hosting, Laufzeitprotokolle höchstens einen Tag, Region Frankfurt; im Hobby-Plan gibt es keinen Vertrag über die Auftragsverarbeitung, der Text nennt deshalb keinen), Neon (Dienst der Databricks, Inc. (USA), Datenbank in Frankfurt, Vertrag über die Auftragsverarbeitung mit Databricks), localStorage bei "Strecke merken", Rate-Limit-Hash, Löschfristen, Betroffenenrechte mit Hinweis auf Art. 11 DSGVO. Ändert sich der Code an einer dieser Stellen, muss der Text nachgezogen werden.
+- Vercel Web Analytics nur auf den öffentlichen Seiten (`src/components/web-analytics.tsx`, eingebunden im Layout `(formular)`), nicht im Vorstandsbereich. `beforeSend` entfernt Suchparameter und Anker aus der URL. Formularwerte gehen nie an Analytics, es gibt keine Custom Events. Kein Speed Insights.
+- Web Analytics muss im Vercel-Dashboard für das Projekt aktiviert sein, sonst liefert `/_vercel/insights/script.js` 404.
+- Die Datenschutzerklärung (`src/app/(formular)/datenschutz/page.tsx`) nennt: Verantwortlicher (StER), Zweck, erhobene Felder, Vercel (Hosting, Laufzeitprotokolle höchstens einen Tag, Region Frankfurt; im Hobby-Plan gibt es keinen Vertrag über die Auftragsverarbeitung, der Text nennt deshalb keinen), Neon (Dienst der Databricks, Inc. (USA), Datenbank in Frankfurt, Vertrag über die Auftragsverarbeitung mit Databricks), Vercel Web Analytics (Abschnitt 9), localStorage bei "Strecke merken", Rate-Limit-Hash, Löschfristen, Betroffenenrechte mit Hinweis auf Art. 11 DSGVO. Ändert sich der Code an einer dieser Stellen, muss der Text nachgezogen werden.
 
 ## Spam-Schutz
 
@@ -210,6 +211,12 @@ Stand: Phasen 1 bis 4 und 6 sind umgesetzt und deployt. Offen ist Phase 5 (Go-li
 **Uhrzeit frei eingeben, Fahrplan als Hilfe**
 - Datum: 03.12.2026
 - Entscheidung: Das Uhrzeitfeld steht immer zuerst. Darunter erscheinen die Abfahrten laut Fahrplan um die eingegebene Zeit zum Antippen, auf Wunsch alle. Vorher war die Abfahrtsliste das Hauptfeld und die freie Eingabe hinter einem Link.
+
+**Vercel Web Analytics: einbauen**
+- Datum: 04.12.2026
+- Entscheidung: Die öffentlichen Seiten nutzen Vercel Web Analytics. Vorher galt "keine Analytics".
+- Umsetzung: `@vercel/analytics`, nur im Layout `(formular)`, URLs ohne Suchparameter und Anker, keine Custom Events. Datenschutzerklärung Abschnitt 9 nennt die übermittelten Angaben und Art. 6 Abs. 1 lit. f DSGVO.
+- Offen: Text vom Vorstand freigeben lassen; im Hobby-Plan gibt es auch dafür keinen Vertrag über die Auftragsverarbeitung mit Vercel.
 
 ### Backlog
 

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Datenschutz",
   description:
-    "Datenschutzerklärung zum Meldeformular Schülerbeförderung des Stadtelternrats Magdeburg: anonyme Meldungen, keine Cookies, kein Tracking.",
+    "Datenschutzerklärung zum Meldeformular Schülerbeförderung des Stadtelternrats Magdeburg: anonyme Meldungen, keine Cookies, Reichweitenmessung ohne Cookies.",
   alternates: { canonical: "/datenschutz" },
 };
 
@@ -165,8 +165,30 @@ export default function Datenschutz() {
 
       <Section title="9. Cookies, Reichweitenmessung und Schriften">
         <p>
-          Das Meldeformular setzt keine Cookies. Es gibt keine
-          Reichweitenmessung, kein Tracking und keine eingebundenen Inhalte
+          Das Meldeformular setzt keine Cookies. Um zu sehen, wie oft das
+          Formular aufgerufen wird, nutzt der Stadtelternrat Magdeburg Vercel
+          Web Analytics. Beim Aufruf einer Seite werden dafür die aufgerufene
+          Seite ohne angehängte Parameter, die verweisende Seite, Browser,
+          Betriebssystem, Geräteart, das aus der IP-Adresse abgeleitete Land
+          und der Zeitpunkt an Vercel übermittelt. Um Aufrufe desselben
+          Besuchs zusammenzufassen, bildet Vercel aus den Angaben der Anfrage
+          einen Prüfwert, der nach 24 Stunden verworfen wird. Die IP-Adresse
+          selbst wird dafür nicht gespeichert. Ein Profil über mehrere Tage
+          oder Websites hinweg entsteht nicht.
+        </p>
+        <p>
+          Die Reichweitenmessung ist von den Meldungen getrennt: Was Sie im
+          Formular auswählen, wird nicht übermittelt, und eine Meldung lässt
+          sich keinem Aufruf zuordnen. Der Vorstandsbereich wird nicht
+          gemessen.
+        </p>
+        <p>
+          Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Das berechtigte
+          Interesse liegt darin, die Reichweite des Formulars zu kennen und
+          es zu verbessern.
+        </p>
+        <p>
+          Es gibt kein weiteres Tracking und keine eingebundenen Inhalte
           anderer Anbieter. Die Schrift wird mit dem Formular ausgeliefert und
           nicht von einem Drittanbieter geladen.
         </p>
