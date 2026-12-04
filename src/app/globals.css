@@ -161,6 +161,22 @@ body:has([data-wide]) {
     text-align: left;
   }
 
+  /*
+   * Leeres Feld ohne Fokus (PickerInput): Der Hinweis liegt darüber, die
+   * native Anzeige wird ganz ausgeblendet. Textfarbe und opacity reichen
+   * nicht, Safari zeichnet den Platzhalter der Segmente ("12:30") trotzdem.
+   * Chrome blendet sein Uhr- bzw. Kalendersymbol erst mit dem Fokus ein.
+   */
+  input.picker-input-empty {
+    color: transparent;
+  }
+
+  input.picker-input-empty::-webkit-datetime-edit,
+  input.picker-input-empty::-webkit-date-and-time-value,
+  input.picker-input-empty::-webkit-calendar-picker-indicator {
+    visibility: hidden;
+  }
+
   /* Auswahlfelder: gleiche Höhe wie die Eingabefelder, eigener Pfeil. */
   select.text-input {
     appearance: none;

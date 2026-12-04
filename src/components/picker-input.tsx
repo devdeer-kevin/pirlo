@@ -1,6 +1,12 @@
 "use client";
 
-import { useState, type ComponentProps, type SyntheticEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type SyntheticEvent,
+} from "react";
 
 type Props = Omit<ComponentProps<"input">, "type" | "value" | "className"> & {
   type: "date" | "time";
@@ -16,13 +22,15 @@ type Props = Omit<ComponentProps<"input">, "type" | "value" | "className"> & {
  *
  * iOS Safari zeigt ein leeres Datums- oder Uhrzeitfeld als leeren Kasten,
  * andere Browser als "tt.mm.jjjj". Der Hinweis liegt deshalb über dem Feld
- * und der native Platzhalter wird ausgeblendet. Sobald das Feld den Fokus
- * hat (Tastatureingabe am Rechner), gilt wieder die native Anzeige.
+ * und der native Platzhalter wird ausgeblendet (`picker-input-empty`).
  *
- * Ist das Feld nur teilweise ausgefüllt (etwa nur die Minuten), bleibt der
- * Wert leer, der Browser meldet aber `badInput`. Dann bleibt die native
- * Anzeige stehen, sonst läge der Hinweis über der angefangenen Eingabe
- * (so in Safari am Rechner).
+ * Der Hinweis verschwindet, sobald das Feld den Fokus hat oder nur teilweise
+ * ausgefüllt ist (der Wert bleibt dann leer, der Browser meldet `badInput`).
+ *
+ * Safari löst beim Klick in ein Uhrzeit- oder Datumsfeld nur `focus` und
+ * `blur` aus, nicht `focusin` und `focusout`. Darauf hören aber `onFocus`
+ * und `onBlur` von React, und auch CSS `:focus` griff dort nicht
+ * zuverlässig. Der Fokus wird deshalb über native Listener verfolgt.
  */
 export function PickerInput({
   value,
@@ -30,11 +38,29 @@ export function PickerInput({
   className = "",
   onInput,
   onKeyUp,
-  onBlur,
   ...input
 }: Props) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [focused, setFocused] = useState(false);
   const [incomplete, setIncomplete] = useState(false);
-  const showHint = !value && !incomplete;
+  const showHint = !value && !focused && !incomplete;
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const handleFocus = () => setFocused(true);
+    const handleBlur = () => {
+      setFocused(false);
+      setIncomplete(el.validity.badInput);
+    };
+    el.addEventListener("focus", handleFocus);
+    el.addEventListener("blur", handleBlur);
+    if (document.activeElement === el) setFocused(true);
+    return () => {
+      el.removeEventListener("focus", handleFocus);
+      el.removeEventListener("blur", handleBlur);
+    };
+  }, []);
 
   const check = (e: SyntheticEvent<HTMLInputElement>) =>
     setIncomplete(e.currentTarget.validity.badInput);
@@ -43,6 +69,7 @@ export function PickerInput({
     <span className={`relative block ${className}`}>
       <input
         {...input}
+        ref={ref}
         value={value}
         onInput={(e) => {
           check(e);
@@ -52,16 +79,12 @@ export function PickerInput({
           check(e);
           onKeyUp?.(e);
         }}
-        onBlur={(e) => {
-          check(e);
-          onBlur?.(e);
-        }}
-        className={`peer text-input w-full ${showHint ? "text-transparent! focus:text-night!" : ""}`}
+        className={`text-input w-full ${showHint ? "picker-input-empty" : ""}`}
       />
       {showHint && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-[1.0625rem] text-ink/75 peer-focus:hidden"
+          className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-[1.0625rem] text-ink/75"
         >
           {placeholder}
         </span>
